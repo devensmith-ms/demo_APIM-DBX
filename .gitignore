@@ -1,0 +1,7 @@
+# Azure Developer CLI local environments and deployment outputs
+/.azure/*
+!/.azure/deployment-plan.md
+
+# Local Python test environment
+/.venv/
+__pycache__/
