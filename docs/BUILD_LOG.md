@@ -119,3 +119,233 @@ Live resource group: [rg-advmcp-demo](https://portal.azure.com/#resource/subscri
 Live vault: [kv-advmcp-hkdmtj6s](https://portal.azure.com/#resource/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/providers/Microsoft.KeyVault/vaults/kv-advmcp-hkdmtj6s/overview).
 
 **Final checks before stopping:** Bicep build, all PowerShell parse checks, local approval/context/password tests, the 7,364-character extension limit check, and the deny-only platform-tag regression test passed. Live role verification confirmed Key Vault Secrets User at the vault for a User principal. No resource-group deployments remain Running. A fresh vault read still reports Disabled with RBAC true. Application Insights generated `Failure Anomalies - appi-advmcp-demo` in the same group. Temporary compiled-template and repair-request files were removed. The saved what-if is historical pre-deployment evidence, not a passed recovery preview.
+
+## 2026-12-02 - Policy confirmed; networking-only continuation prepared
+
+**New information:** The user confirmed Key Vault is blocked by policy and requested progress while working with IT on allowed connectivity. This resolves the prior uncertainty about the access restriction; the enforcing assignment was not independently identified by the earlier CLI queries. Do not attempt to enable the public endpoint again or bypass the policy.
+
+**Chosen safe scope:** Prepare and validate the remaining networking independently, deferring Bastion and the jumpbox. The user was unavailable to answer the scope-selection form, so no fresh deployment approval was inferred. No Azure resource writes were performed.
+
+### Changes
+
+- Added the resource-group-scoped `infra/phase1-network.bicep` and environment-only parameters, reusing the existing network module. Bastion remains on by default for the full Phase 1 entry point but is explicitly omitted by this subset.
+- Existing spoke and both NAT Gateways are referenced without reapplying their subnets/public IPs. The continuation will add only the planned hub/peering, missing APIM NSG and Databricks private DNS links.
+- Added `-NetworkingOnly` to the guarded wrapper. It requires the existing tagged demo group, workspace, spoke and both NAT Gateways; it never enters the token-inspection/password/Key Vault path.
+- Networking-only what-if and deployment use incremental resource-group scope. The pre-deployment JSON guard rejects resource deletions, out-of-group writes, non-network writes and unresolved writes. Key Vault, VM, Bastion, role-assignment and later-phase writes are excluded.
+- Added selected-scope verification without a Key Vault call. The verifier checks the APIM DNS rule, private subnets, delegated compute, NAT attachments, bidirectional peering and DNS links, then explicitly reports the remaining Phase 1 gates instead of success for the whole phase.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Bicep builds | Full Phase 1 and networking-only entry points compile without code/type/linter warnings. Only the CLI upgrade notice remains. |
+| Script checks | All PowerShell parses passed. Existing guard/password tests and new networking-only mock integration tests passed without secret calls or provisioning. The full entry point's 7,364-character extension command-size check still passes. |
+| Exclusion tests | Credential-free network entry point, deferred Bastion, no vault/VM resources, and rejection of vault/Bastion writes, unresolved writes, deletions and out-of-scope writes passed. |
+| Provider validation | Azure CLI shared validation helper: `OVERALL: PASS`, including current subscription authentication, group-scoped validation and what-if. |
+| Final structured what-if | **10 Create, 0 Modify, 0 Delete, 10 Ignore, 4 NoChange**, all within `rg-advmcp-demo`. Exact JSON is ignored at `.azure\advmcp\phase1-network-whatif.json`. The helper's text-line counts include properties and are not the resource counts. |
+| Live state | Vault still Disabled with RBAC true. Only `vnet-advmcp-dbx` exists. No new Azure resources, secret reads, policy/permission changes or replacement password. |
+
+The ten creates are `nsg-advmcp-apim`; `vnet-advmcp-hub`; its `snet-apim`, `snet-jumpbox` and `AzureBastionSubnet`; `hub-to-dbx` and `dbx-to-hub` peerings; `privatelink.azuredatabricks.net`; and `link-advmcp-hub` / `link-advmcp-dbx`.
+
+An intermediate what-if proposed reapplying provider-managed/default settings on the existing NAT/PIP and spoke subnets. The narrowed implementation references those resources instead; the final preview has **no modifications**.
+
+### Next gates and IT alternative
+
+- Obtain a fresh networking-only `go` before running `.\scripts\Invoke-Phase1.ps1 -NetworkingOnly -Mode Deploy -Approve`. Preparation/validation does not authorize deployment.
+- The full Phase 1 path is still blocked. Bastion and the jumpbox remain deferred, with no additional idle Bastion charges. Existing NAT Gateways/public IPs continue their previously recorded charges.
+- An IT-approved [Key Vault Private Link](https://learn.microsoft.com/en-us/azure/key-vault/general/private-link-service) design could preserve Disabled public access: a vault private endpoint, `privatelink.vaultcore.azure.net` DNS, and authorized private connectivity from the operator/deployment runner. A private endpoint alone does not provide laptop connectivity or bootstrap the jumpbox password. That design requires separate approval and is **not** created by this continuation.
+- No Databricks workspace, APIM service, Entra app or other Phase 2+ change is included. Phase 1 must not be marked complete until vault access and all guest/browser checks are resolved.
+
+## 2026-12-02 - Key Vault Private Link selected and implemented
+
+**Design approval:** The user requested implementation and selected Private Link plus private DNS. The revised scope includes the previously prepared network continuation and private vault connectivity. No public-access restore, password replacement, VPN, runner or new data role is authorized or attempted.
+
+### Implementation and validation
+
+- Added a reusable Private Link Bicep module, used by both the full Phase 1 template and the credential-free continuation. AVM private-endpoint `0.12.2` uses Network API `2025-05-01`; private-dns-zone remains pinned to `0.8.1`.
+- The existing vault is targeted by `pe-advmcp-kv`, group `vault`, in `snet-dbx-pe`. `privatelink.vaultcore.azure.net` is linked to both VNets with registration Disabled; the DNS zone group manages its A record.
+- The continuation discovers the single vault name using scoped resource inventory. It neither reads secrets nor deploys vault/secret resources. Azure will create connection metadata on the vault when the private endpoint is approved.
+- Updated full-phase Bicep to keep public access Disabled, RBAC true and default-deny network ACLs with no trusted-services bypass. Full-phase secret reads now require verified private DNS/IP and HTTPS access first; Disabled public access is no longer treated as a reason to block a correctly connected private client.
+- Added a verifier for exact endpoint target/subnet/group/approval, NIC/private A-record agreement, zone group, both DNS links, and Disabled/RBAC vault state. Optional client checks require DNS to resolve exclusively to that endpoint IP and an unauthenticated HTTPS 401 challenge; they do not retrieve a secret.
+- Both Bicep builds and all script parse checks pass. Focused tests pass, including wrong/public/mixed/empty DNS rejection, credential-free continuation, endpoint/DNS wiring and private-only full template settings. The extension-size guard remains 7,364 < 8,191 characters.
+- Shared Azure CLI provider validation reported **OVERALL: PASS**. Structured what-if: **15 Create, 0 Modify, 0 Delete, 10 Ignore, 4 NoChange**, all within the target demo group. Its resource count is authoritative, rather than the helper's text-line count.
+- East US private endpoint and NIC quotas each show 0 / 65,536 used; need one of each. No quota increase.
+
+**Deployment gate:** Review the revised 15-create what-if and obtain a fresh go for the confirmed subscription/East US before applying. Private endpoint hourly/data-processing and private DNS charges are additional to existing NAT charges.
+
+**Remaining client boundary:** This laptop still needs an IT-approved private route and DNS forwarding (or a connected deployment runner). A private endpoint and VNet DNS links alone do not provide that connectivity. Bastion/jumpbox and all Phase 2+ resources remain deferred. Deployment/ARM readiness must not be reported as a successful authenticated private secret read or browser RDP test.
+
+**Stopping at the required approval gate:** The post-what-if form presented the exact subscription/East US target, 15-create scope and additional private endpoint/DNS charges. The user was unavailable to answer; no deployment approval was inferred. The implementation and validation remain complete, but no Private Link, DNS, hub or other new resource was deployed in this turn. No secret value was read, no password changed and public access remains Disabled. The endpoint's service-managed NIC is verified by its exact resource ID/association rather than independent tags.
+
+### Networking and Private Link deployment go
+
+- The user subsequently replied **proceed**, approving the previously presented fifteen-create scope.
+- Rechecked the confirmed enabled subscription, tenant, East US resource group and azd environment without switching the default Azure CLI account.
+- Immediately before deployment, reran the scoped what-if: **15 Create, 0 Modify, 0 Delete, 10 Ignore, 4 NoChange**. This matches the approved preview exactly.
+- Applying only the incremental networking/Private Link entry point. No vault settings/secret write, password read, new role, VPN, runner, Bastion, VM or Phase 2+ resource is included.
+
+### Networking and Private Link deployed and verified
+
+**Result:** `.\scripts\Invoke-Phase1.ps1 -NetworkingOnly -Mode Deploy -Approve` completed successfully, including its selected-scope verifier. Deployment plus verification elapsed **00:08:03.5512276**. ARM reports Succeeded at `2026-12-02T23:04:26.814793Z`, correlation ID `cd4a47f7-88f0-4e39-9aac-090d0135fac5`.
+
+Deployment ID:
+`/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/providers/Microsoft.Resources/deployments/advmcp-phase1-network-only`
+
+[Deployment in Azure portal](https://portal.azure.com/#resource/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/deployments/advmcp-phase1-network-only/overview)
+
+All resource IDs below use base `/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/providers`.
+
+| Live resource | ID suffix / result |
+| --- | --- |
+| Hub VNet | `Microsoft.Network/virtualNetworks/vnet-advmcp-hub`; all three planned subnets ready |
+| Spoke VNet | `Microsoft.Network/virtualNetworks/vnet-advmcp-dbx`; existing subnets/egress preserved |
+| Peering | `hub-to-dbx` / `dbx-to-hub`: Connected, VNet access true, forwarded traffic/gateway transit/remote gateway false |
+| APIM NSG | `Microsoft.Network/networkSecurityGroups/nsg-advmcp-apim`; DNS Allow targets `168.63.129.16`, port 53 |
+| Databricks DNS | `Microsoft.Network/privateDnsZones/privatelink.azuredatabricks.net`; both VNet links completed, registration false |
+| Vault DNS | `Microsoft.Network/privateDnsZones/privatelink.vaultcore.azure.net`; `link-advmcp-kv-hub` / `link-advmcp-kv-dbx` completed, registration false |
+| Vault private endpoint | `Microsoft.Network/privateEndpoints/pe-advmcp-kv`: Succeeded; exact vault target, group `vault`, connection Approved |
+| Endpoint subnet | `Microsoft.Network/virtualNetworks/vnet-advmcp-dbx/subnets/snet-dbx-pe` |
+| Endpoint NIC/IP | `Microsoft.Network/networkInterfaces/nic-advmcp-kv-pe`: **10.41.2.4** |
+| Endpoint DNS zone group | `Microsoft.Network/privateEndpoints/pe-advmcp-kv/privateDnsZoneGroups/vault`: Succeeded; exact vault DNS zone |
+| Vault A record | `kv-advmcp-hkdmtj6s` in `privatelink.vaultcore.azure.net`: **10.41.2.4**, matching NIC |
+| Existing vault boundary | `publicNetworkAccess: Disabled`, `enableRbacAuthorization: true`; unchanged |
+| Live RBAC | Existing Key Vault Secrets User for a User principal at this vault; no new roles added |
+
+Sanitized verifier output:
+
+```text
+Key Vault Private Link control-plane checks passed: 10.41.2.4. Client access has not been tested.
+Networking/Private Link checks passed: private subnets, delegated compute, NAT Gateways, peering, DNS links, vault endpoint and RDP NSG.
+WARNING: Phase 1 is NOT complete. Operator private routing/DNS, authenticated Key Vault access, Bastion, jumpbox, tools and interactive RDP remain deferred.
+```
+
+### Private operator connection check
+
+After deployment, explicitly ran `Test-KeyVaultPrivateLink.ps1 -VaultName kv-advmcp-hkdmtj6s -CheckClientAccess` using the confirmed, non-secret environment inputs. ARM endpoint/DNS checks passed again. The local client check stopped with:
+
+```text
+Client DNS does not resolve exclusively to the approved private endpoint 10.41.2.4.
+Use an IT-approved private runner or VPN with the linked private DNS; no secret read was attempted.
+```
+
+This is a remaining **client connectivity prerequisite**, not a failed ARM deployment or proof of a private data-plane connection. No vault secret value was read, no password changed and no public-access exception was attempted.
+
+Vault URL (private access required): [https://kv-advmcp-hkdmtj6s.vault.azure.net/](https://kv-advmcp-hkdmtj6s.vault.azure.net/).
+[Private endpoint in Azure portal](https://portal.azure.com/#resource/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/providers/Microsoft.Network/privateEndpoints/pe-advmcp-kv/overview)
+
+**Next gate:** IT must provide an authorized private-connected operator/runner with DNS resolution for the linked vault zone and TCP 443 allowed to 10.41.2.4. Existing private endpoint subnet NSG rules allow the planned jumpbox subnet; another source requires an explicitly approved routing/DNS/NSG design. Do not create a VPN/runner, broaden those rules, use a public-access exception or generate a replacement password without approval. Once the client check succeeds, review/approve a fresh full-phase what-if for Bastion and the jumpbox. Phase 1 remains incomplete until the guest and real browser RDP gates pass; Phase 2+ is not deployed.
+
+**Cost state:** Both NAT Gateways/public IPs remain billable. Private endpoint hourly/data-processing and private DNS charges now also apply. Bastion and VM charges have not started.
+
+## 2026-12-02 - Corrected no-VPN access bootstrap prepared
+
+**Correction:** The user cannot use a VPN. The laptop's private DNS failure is expected and should never have been presented as a prerequisite for browser-based Bastion access. The network/Private Link deployment remains correct; the bootstrap workflow is revised so the planned jumpbox itself is the private client.
+
+**Design and approval boundary:** The user asked to proceed. A form explained the new transient bootstrap password, single-secret VM identity grant, VM-scoped operator login and Entra browser RDP preview. The user was unavailable to answer; preparation/validation proceeded, but no new role, VM, Bastion or guest command has been deployed. A fresh go is required after the new what-if.
+
+### Implemented approach
+
+- Added access-only resource-group Bicep and a wrapper flag, with no laptop Key Vault data-plane call, extra runner, VPN, subnet or storage account.
+- The new VM receives a generated temporary password only as a secure ARM parameter. It is not saved locally or to Key Vault. Existing jumpbox detection stops before deployment, preventing implicit credential resets on a partial retry.
+- Enabled its system identity and AADLoginForWindows through the existing pinned AVM. The VM's identity is granted Key Vault Secrets User only at the existing `jumpbox-admin-password` secret, not the vault.
+- A managed guest Run Command runs only after tools and the read role are ready. It requires DNS to resolve to the existing endpoint IP, uses IMDS for a vault token, GETs that exact secret privately, and sets the new VM's `advadmin` account to the saved password. The vault value never changes and no token/password is emitted or persisted to guest metadata.
+- Secret authorization/service retries are bounded; the command is synchronous and `treatFailureAsDeploymentFailure` is true. Failed guest initialization cannot look like successful provisioning.
+- Bastion Basic is factored into a shared module. The operator gets Virtual Machine Administrator Login at this VM only, enabling **VM > Connect > Bastion > Microsoft Entra ID (Preview)** without retrieving a local password. Tenant/device registration/Conditional Access still apply; Windows browser RDP Entra authentication is preview.
+- Access verification checks the guest command exit state, exact role scopes, Entra extension/join, tool versions, private credential initialization marker and network invariants through ARM/guest commands. It explicitly retains a real browser login/Edge check as the final human gate.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Bicep / script syntax | Full, network and access templates compile without code/type/linter warnings. All PowerShell scripts parse. |
+| Guest bootstrap tests | Public DNS stops before token/secret use; private retrieval preserves the saved value; transient authorization retries work; repeated denial fails closed after ten attempts; no password is output or saved in metadata. |
+| Scope / credential tests | Secure ARM bootstrap parameter; VM identity output wired to a single-secret reader role; failure-propagating Run Command; no vault/secret writes; initial-create and approval guards pass. |
+| Existing behavior | Previous phase scope/context/password tests, private endpoint wiring and 7,364-character extension-command bound pass. The original full-phase Entra flag remains off by default. |
+| Provider validation | Shared Azure CLI helper: **OVERALL: PASS**, including group validation and what-if. |
+| Exact resource preview | **10 Create, 0 Modify, 0 Delete, 24 Ignore** in `rg-advmcp-demo`. Saved JSON is ignored at `.azure\advmcp\phase1-access-whatif.json`; the temporary password is redacted. |
+| Role / quota metadata | Confirmed VM Administrator Login and Secrets User role IDs. Existing password metadata is enabled; its value was not read. `Standard_E2as_v4` has no reported restriction, with available family/regional quota. |
+
+The ten creates are `vm-advmcp-jump`, `nic-advmcp-jump`, `AADLogin`, `install-jumpbox-tools`, managed Run Command `initialize-saved-credential`, operator VM-login role, VM single-secret reader role, `bas-advmcp-demo`, `pip-advmcp-bastion`, and Bastion audit diagnostics. The OS disk is a VM-managed creation. No existing network, vault, secret, policy, identity or later-phase resource is modified.
+
+ARM what-if normalizes away `principalType` and cannot resolve the principal ID of the new VM identity. The JSON guard therefore verifies known operator identity, exact role IDs and scopes; compiled-template tests verify the new identity wiring, and live role checks remain mandatory after deployment.
+
+**Remaining gate:** Fresh go for these ten creates, the Entra browser RDP preview and two scoped role grants. Then deploy, verify guest bootstrap/Entra readiness, and have the user open a real Bastion browser session. Bastion/Windows VM/disk billing starts only once this deployment runs. No VPN or private connection from the laptop is required.
+
+**Final status for this turn:** The post-what-if deployment form could not be answered because the user was unavailable. No deployment approval was inferred and no access resources/roles were created. A read-only Bastion CLI listing hit the missing optional `bastion` extension and failed on its installation prompt (`EOF when reading a line`); no extension was installed. Verification was changed to the documented ARM GET so this new path does not depend on that extension. Generic ARM inventory is used to confirm absence. The access-only code/tests/provider validation pass; deployment and real browser sign-in remain pending.
+
+### No-VPN access deployment go
+
+- After the deployment/preview/roles summary, the user replied **continue**, approving the validated ten-create access scope.
+- Rechecked the confirmed enabled subscription, tenant, East US resource group and azd environment; no jumpbox exists. The default CLI context was not switched.
+- Immediately before applying, the access-only what-if again returned **10 Create, 0 Modify, 0 Delete, 24 Ignore**, matching the approved scope.
+- Starting only the access-only deployment. The existing vault password is not read from this laptop or rewritten; guest initialization will use Private Link. Phase 2+ remains unapproved.
+
+### Access attempt: targeted repair required
+
+- Deployment `advmcp-phase1-access-only` failed in `install-jumpbox-tools`, correlation ID `f0c0fdf0-2430-42a9-a411-7ce901659465`. VM and Bastion Basic exist; Bastion reports Succeeded and the Entra extension reports Succeeded.
+- CSE stderr identified the root cause: `argument --query: invalid jmespath_type value: 'azure-cli'`. Windows stripped the embedded JMESPath key quotes. The installer now reads `az version --output json` and parses it in PowerShell.
+- A live ARM read also showed the VM identity was null. The pinned AVM's `var identity` is conditional on a nonempty `managedIdentities` input; relying on its Entra-extension description was insufficient. The module now supplies explicit system-assigned identity configuration.
+- The new scoped roles and guest credential initialization were not created, so the existing vault password has not yet been read by this VM.
+- Repair plan: identity-only enablement on the existing VM, targeted CSE update, then the already-approved scoped roles/guest command. No VM recreation, OS-profile/password reset, new bootstrap password, Bastion reprovisioning or vault-secret write. Shared modules and a separate password-free repair entry point preserve the initial-create safety guard.
+
+### Targeted repair validated
+
+- Enabled the VM's already-approved SystemAssigned identity with the identity-only CLI operation. A fresh ARM read confirmed it persisted; no OS profile/password was patched.
+- Fixed the installer to parse Azure CLI JSON in PowerShell and verified the exact invocation locally (`2.94.0`). The CSE command upper bound is now **7,440 characters**, still below **8,191**.
+- Factored the tools extension and scoped access configuration into shared modules. The new repair entry point has **no password parameter** and no VM, NIC, disk, Bastion or vault resource write. The initial-create guard remains in place.
+- Both access templates and full/network templates compile; guest credential tests, explicit identity regression, exact role scopes and password-free repair guard tests pass. All scripts parse.
+- Provider validation helper reported **OVERALL: PASS**. Structured repair preview: **3 Create, 1 Modify, 0 Delete, 30 Ignore**. It modifies only the tools CSE and creates only the two previously approved scoped roles and managed initialization command. The helper's text-line counts include nested property changes and are not resource counts.
+- Guest verification uses `--scripts @file` with temporary-file cleanup, avoiding further inline Windows quote parsing problems. No packages/extensions were installed on the laptop.
+- Proceeding with this surgical repair under the existing access-scope approval; no architecture, role scope, network exposure or saved-password change is added.
+
+### No-VPN access deployed; automated verification passed
+
+**Deployment outcome:** The initial access deployment created the private VM, disk/NIC, Bastion Basic and public IP, audit diagnostics and Entra login extension. Targeted repair `advmcp-phase1-access-repair-only` subsequently reports **Succeeded**, timestamp `2026-12-03T00:39:16.969583Z`, correlation ID `ec26e2bc-53c7-4df1-8e94-95bce27c4b1a`. These are Azure-reported UTC timestamps.
+
+Deployment ID:
+`/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/providers/Microsoft.Resources/deployments/advmcp-phase1-access-repair-only`
+
+[Repair deployment in Azure portal](https://portal.azure.com/#resource/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/deployments/advmcp-phase1-access-repair-only/overview)
+
+The repair updated only the tools extension and created the two approved scoped roles plus the managed initialization command. No VM recreation, provisioning-password reset, laptop Key Vault secret read, vault-secret write, Bastion reprovisioning or extra runner/VPN was performed. System identity was enabled with an identity-only operation before the repair.
+
+#### Live results
+
+| Check | Verified result |
+| --- | --- |
+| VM | `vm-advmcp-jump`, private IP **10.40.1.4**, no public IP, final state Running |
+| Bastion | `bas-advmcp-demo`, Basic, Succeeded; Standard public IP `pip-advmcp-bastion` |
+| System identity | SystemAssigned, principal `f9af654b-781b-4d79-819d-c09b9aea5ba9` |
+| Entra extension/device | `AADLogin`: Succeeded; guest `AzureAdJoined: YES`, `DeviceAuthStatus: SUCCESS`, target tenant matches |
+| Tool extension | `install-jumpbox-tools`: Succeeded after corrected JSON version parsing |
+| Private initialization | Managed `initialize-saved-credential`: Succeeded, exit **0**, no error; output only confirms saved private password use |
+| Guest marker | `initialized: true`, `secretChanged: false`, private endpoint **10.41.2.4**, exact demo vault |
+| Live roles | Operator VM Administrator Login at this VM; VM identity Secrets User only on this vault's `jumpbox-admin-password` secret |
+| Network | Private subnets/NSGs, NAT attachments, Databricks delegation, both peerings and private DNS links passed |
+| Guest tools | PowerShell **7.6.10**, Azure CLI **2.94.0**, Python **3.14.3**, Databricks CLI **1.29.0**, Edge **158.0.4370.45** |
+| Guest egress / RDP | Entra discovery and ARM metadata HTTPS passed; RDP listener present |
+| Vault | Public access **Disabled**, RBAC true, saved secret value unchanged and never returned to laptop/chat |
+| Operations | No resource-group deployments remain Running |
+
+During final verification, the VM was found **deallocated** and the managed command instance view temporarily showed Pending. No auto-shutdown schedule was present in the demo group; the cause was not inferred. Starting this approved demo VM allowed the guest/command verification to complete. Its final managed-command state is Succeeded/0, and a separate guest read confirmed initialization, Entra join and tool results.
+
+Two verification-only issues were resolved without changing guest credentials: the managed-command `$expand` query is now passed through `--url-parameters` rather than an inline ampersand in a Windows command line; the VM-created OS disk receives required tags via a scoped **Merge**, preserving existing tags. A focused test rejects unexpected disks before any tag write. The policy-owned `MDE.Windows` extension reports Succeeded and is excluded only from application-tag checks; its configuration was not changed.
+
+Sanitized final verifier output:
+
+```text
+Key Vault Private Link control-plane checks passed: 10.41.2.4. Client access has not been tested.
+{"python":"3.14.3","edge":"158.0.4370.45","outboundHttps":"Passed: Entra discovery and ARM metadata","powerShell":"7.6.10","rdpListener":"Listening; Bastion browser sign-in still requires a human check","azureCli":"2.94.0","databricks":"Databricks CLI v1.29.0"}
+Guest Entra join and private credential initialization verified.
+No-VPN ARM/guest checks passed. REQUIRED MANUAL GATE: VM > Connect > Bastion > Microsoft Entra ID (Preview), then verify Edge.
+```
+
+Final local validation: all four Bicep entry points compile; both focused PowerShell test scripts pass, including the password-free repair and OS-disk merge safety. All scripts parse. CSE command upper bound remains **7,440 < 8,191** characters. The Azure CLI upgrade notice is informational.
+
+#### User handoff: only remaining Phase 1 gate
+
+1. Open [vm-advmcp-jump in Azure portal](https://portal.azure.com/#resource/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/providers/Microsoft.Compute/virtualMachines/vm-advmcp-jump/overview).
+2. Select **Connect > Bastion**, then **Microsoft Entra ID (Preview)**. Sign in with the approved operator account in the demo tenant; MFA/Conditional Access still apply. Allow portal/Bastion pop-ups if prompted.
+3. Confirm the Windows desktop and Edge open, then report that result. No VPN, local VM password or laptop Key Vault access is required.
+
+**Phase 1 is not yet marked complete:** an actual browser sign-in is user-dependent and has not been performed by the assistant. Do not advance to Phase 2 until that gate is recorded. Bastion, the allocated VM/disk, NAT Gateways/public IPs, Private Link and DNS are now billable while retained; deallocating the VM does not stop Bastion/network/disk costs.

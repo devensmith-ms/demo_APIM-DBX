@@ -72,6 +72,19 @@ module security './modules/security.bicep' = {
   }
 }
 
+module vaultPrivateLink './modules/key-vault-private-link.bicep' = {
+  name: '${prefix}-phase1-vault-private-link'
+  scope: resourceGroup
+  params: {
+    name: prefix
+    location: location
+    tags: tags
+    vaultResourceId: security.outputs.vaultResourceId
+    hubVnetResourceId: network.outputs.hubVnetResourceId
+    spokeVnetResourceId: network.outputs.spokeVnetResourceId
+  }
+}
+
 module jumpbox './modules/jumpbox.bicep' = {
   name: '${prefix}-phase1-jumpbox'
   scope: resourceGroup
@@ -98,6 +111,8 @@ output APIM_IDENTITY_PRINCIPAL_ID string = security.outputs.identityPrincipalId
 output HUB_VNET_ID string = network.outputs.hubVnetResourceId
 output SPOKE_VNET_ID string = network.outputs.spokeVnetResourceId
 output DATABRICKS_PRIVATE_DNS_ZONE_ID string = network.outputs.privateDnsZoneResourceId
+output KEY_VAULT_PRIVATE_ENDPOINT_ID string = vaultPrivateLink.outputs.endpointResourceId
+output KEY_VAULT_PRIVATE_DNS_ZONE_ID string = vaultPrivateLink.outputs.dnsZoneResourceId
 output BASTION_NAME string = network.outputs.bastionName
 output JUMPBOX_NAME string = jumpbox.outputs.vmName
 output JUMPBOX_RESOURCE_ID string = jumpbox.outputs.vmResourceId

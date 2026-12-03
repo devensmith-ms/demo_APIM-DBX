@@ -9,5 +9,5 @@ hooks:
     interactive: false
   postprovision:
     shell: pwsh
-    run: .\scripts\Test-Phase1.ps1
+    run: . .\scripts\Phase1.Common.ps1; Set-JumpboxDiskTags; .\scripts\Test-Phase1.ps1
     interactive: false

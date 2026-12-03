@@ -69,8 +69,9 @@ $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine')
 foreach ($file in @($python, $dbx, $edge)) {
     if (!(Test-Path $file)) { throw "Required tool missing: $file" }
 }
-$azVersion = & az version --query '"azure-cli"' --output tsv
+$azVersionJson = & az version --output json
 if ($LASTEXITCODE) { throw 'Azure CLI verification failed.' }
+$azVersion = ($azVersionJson -join "`n" | ConvertFrom-Json).'azure-cli'
 $pyVersion = & $python -c 'import sys; assert sys.version_info >= (3, 11); print(sys.version.split()[0])'
 if ($LASTEXITCODE) { throw 'Python verification failed.' }
 $dbxVersion = & $dbx version

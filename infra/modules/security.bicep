@@ -34,10 +34,10 @@ module vault 'br/public:avm/res/key-vault/vault:0.15.0' = {
     enableVaultForDeployment: false
     enableVaultForDiskEncryption: false
     enableVaultForTemplateDeployment: false
-    publicNetworkAccess: 'Enabled'
+    publicNetworkAccess: 'Disabled'
     networkAcls: {
-      bypass: 'AzureServices'
-      defaultAction: 'Allow'
+      bypass: 'None'
+      defaultAction: 'Deny'
     }
     roleAssignments: [
       {
@@ -84,6 +84,7 @@ resource password 'Microsoft.KeyVault/vaults/secrets@2026-02-01' = {
 }
 
 output vaultName string = vault.outputs.name
+output vaultResourceId string = vault.outputs.resourceId
 output identityResourceId string = identity.outputs.resourceId
 output identityClientId string = identity.outputs.clientId
 output identityPrincipalId string = identity.outputs.principalId

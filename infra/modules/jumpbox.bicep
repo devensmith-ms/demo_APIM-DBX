@@ -4,11 +4,11 @@ param tags object
 param vmSize string
 param subnetResourceId string
 
+@description('Enable the VM system identity and Entra login extension for browser-only access.')
+param enableEntraLogin bool = false
+
 @secure()
 param adminPassword string
-
-var bootstrap = loadFileAsBase64('../../scripts/Install-JumpboxTools.ps1')
-var command = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$p=Join-Path $env:ProgramData \'AdvantageMcp\'; New-Item -ItemType Directory -Force $p | Out-Null; $s=Join-Path $p \'Install-JumpboxTools.ps1\'; [IO.File]::WriteAllBytes($s,[Convert]::FromBase64String(\'${bootstrap}\')); & $s; if (-not $?) { exit 1 }"'
 
 module vm 'br/public:avm/res/compute/virtual-machine:0.23.0' = {
   name: '${name}-jumpbox-vm'
@@ -41,6 +41,10 @@ module vm 'br/public:avm/res/compute/virtual-machine:0.23.0' = {
     extensionAntiMalwareConfig: {
       enabled: false
     }
+    extensionAadJoinConfig: {
+      enabled: enableEntraLogin
+    }
+    managedIdentities: enableEntraLogin ? { systemAssigned: true } : null
     nicConfigurations: [
       {
         name: 'nic-${name}-jump'
@@ -54,15 +58,19 @@ module vm 'br/public:avm/res/compute/virtual-machine:0.23.0' = {
         ]
       }
     ]
-    extensionCustomScriptConfig: {
-      name: 'install-jumpbox-tools'
-      forceUpdateTag: uniqueString(bootstrap)
-      settings: {
-        commandToExecute: command
-      }
-    }
   }
+}
+
+module tools './jumpbox-tools.bicep' = {
+  name: '${name}-jumpbox-tools'
+  params: {
+    name: name
+    location: location
+    tags: tags
+  }
+  dependsOn: [vm]
 }
 
 output vmName string = vm.outputs.name
 output vmResourceId string = vm.outputs.resourceId
+output principalId string = vm.outputs.?systemAssignedMIPrincipalId ?? ''

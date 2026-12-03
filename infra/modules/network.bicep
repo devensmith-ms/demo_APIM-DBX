@@ -3,6 +3,26 @@ param location string
 param tags object
 param workspaceResourceId string
 
+@description('Deploy Bastion in full Phase 1; defer it during networking-only continuation.')
+param deployBastion bool = true
+
+@description('Reference the already-deployed spoke and NAT Gateways without reapplying their provider-managed settings.')
+param reuseExistingSpokeAndEgress bool = false
+
+resource existingSpoke 'Microsoft.Network/virtualNetworks@2025-05-01' existing = {
+  name: 'vnet-${name}-dbx'
+}
+
+resource existingNatGateways 'Microsoft.Network/natGateways@2025-05-01' existing = [for suffix in ['hub', 'dbx']: {
+  name: 'nat-${name}-${suffix}'
+}]
+
+var spokeResourceId = reuseExistingSpokeAndEgress ? existingSpoke.id : spoke!.outputs.resourceId
+var natResourceIds = [
+  reuseExistingSpokeAndEgress ? existingNatGateways[0].id : natGateways[0]!.outputs.resourceId
+  reuseExistingSpokeAndEgress ? existingNatGateways[1].id : natGateways[1]!.outputs.resourceId
+]
+
 var hubPrefix = '10.40.0.0/16'
 var spokePrefix = '10.41.0.0/16'
 var apimPrefix = '10.40.0.0/24'
@@ -97,7 +117,7 @@ module nsgs 'br/public:avm/res/network/network-security-group:0.5.3' = [for defi
   }
 }]
 
-module natGateways 'br/public:avm/res/network/nat-gateway:2.1.1' = [for suffix in ['hub', 'dbx']: {
+module natGateways 'br/public:avm/res/network/nat-gateway:2.1.1' = [for suffix in ['hub', 'dbx']: if (!reuseExistingSpokeAndEgress) {
   name: '${name}-nat-${suffix}'
   params: {
     name: 'nat-${name}-${suffix}'
@@ -114,7 +134,7 @@ module natGateways 'br/public:avm/res/network/nat-gateway:2.1.1' = [for suffix i
   }
 }]
 
-module spoke 'br/public:avm/res/network/virtual-network:0.10.2' = {
+module spoke 'br/public:avm/res/network/virtual-network:0.10.2' = if (!reuseExistingSpokeAndEgress) {
   name: '${name}-spoke'
   params: {
     name: 'vnet-${name}-dbx'
@@ -129,7 +149,7 @@ module spoke 'br/public:avm/res/network/virtual-network:0.10.2' = {
         defaultOutboundAccess: false
         delegation: 'Microsoft.Databricks/workspaces'
         networkSecurityGroupResourceId: nsgs[3].outputs.resourceId
-        natGatewayResourceId: natGateways[1].outputs.resourceId
+        natGatewayResourceId: natResourceIds[1]
       }
       {
         name: 'snet-dbx-container'
@@ -137,7 +157,7 @@ module spoke 'br/public:avm/res/network/virtual-network:0.10.2' = {
         defaultOutboundAccess: false
         delegation: 'Microsoft.Databricks/workspaces'
         networkSecurityGroupResourceId: nsgs[3].outputs.resourceId
-        natGatewayResourceId: natGateways[1].outputs.resourceId
+        natGatewayResourceId: natResourceIds[1]
       }
       {
         name: 'snet-dbx-pe'
@@ -171,7 +191,7 @@ module hub 'br/public:avm/res/network/virtual-network:0.10.2' = {
         addressPrefix: jumpboxPrefix
         defaultOutboundAccess: false
         networkSecurityGroupResourceId: nsgs[1].outputs.resourceId
-        natGatewayResourceId: natGateways[0].outputs.resourceId
+        natGatewayResourceId: natResourceIds[0]
       }
       {
         name: 'AzureBastionSubnet'
@@ -183,7 +203,7 @@ module hub 'br/public:avm/res/network/virtual-network:0.10.2' = {
     peerings: [
       {
         name: 'hub-to-dbx'
-        remoteVirtualNetworkResourceId: spoke.outputs.resourceId
+        remoteVirtualNetworkResourceId: spokeResourceId
         remotePeeringEnabled: true
         remotePeeringName: 'dbx-to-hub'
         allowForwardedTraffic: false
@@ -209,44 +229,26 @@ module privateDns 'br/public:avm/res/network/private-dns-zone:0.8.1' = {
       }
       {
         name: 'link-${name}-dbx'
-        virtualNetworkResourceId: spoke.outputs.resourceId
+        virtualNetworkResourceId: spokeResourceId
         registrationEnabled: false
       }
     ]
   }
 }
 
-module bastion 'br/public:avm/res/network/bastion-host:0.8.2' = {
+module bastion './bastion.bicep' = if (deployBastion) {
   name: '${name}-bastion'
   params: {
-    name: 'bas-${name}-demo'
+    name: name
     location: location
     tags: tags
-    enableTelemetry: false
-    virtualNetworkResourceId: hub.outputs.resourceId
-    skuName: 'Basic'
-    scaleUnits: 2
-    enableFileCopy: false
-    publicIPAddressObject: {
-      name: 'pip-${name}-bastion'
-      tags: tags
-    }
-    diagnosticSettings: [
-      {
-        name: 'bastion-to-log-analytics'
-        workspaceResourceId: workspaceResourceId
-        logCategoriesAndGroups: [
-          {
-            category: 'BastionAuditLogs'
-          }
-        ]
-      }
-    ]
+    hubVnetResourceId: hub.outputs.resourceId
+    workspaceResourceId: workspaceResourceId
   }
 }
 
 output hubVnetResourceId string = hub.outputs.resourceId
-output spokeVnetResourceId string = spoke.outputs.resourceId
+output spokeVnetResourceId string = spokeResourceId
 output jumpboxSubnetResourceId string = '${hub.outputs.resourceId}/subnets/snet-jumpbox'
 output privateDnsZoneResourceId string = privateDns.outputs.resourceId
-output bastionName string = bastion.outputs.name
+output bastionName string = bastion.?outputs.name ?? ''
