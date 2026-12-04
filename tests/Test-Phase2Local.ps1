@@ -48,6 +48,7 @@ try {
     $preview = @{ status='Succeeded'; changes=@($workspaceChange,$ruleChange) }
     Assert-Phase2WhatIf -Result $preview -GroupId $groupId
     $workspace.properties.publicNetworkAccess = 'Disabled'
+    Assert-Phase2Workspace -Workspace $workspace -GroupId $groupId -ExpectedPublicNetworkAccess Disabled
     Assert-Throws { Assert-Phase2WhatIf -Result $preview -GroupId $groupId } 'configuration differs'
     $workspace.properties.publicNetworkAccess = 'Enabled'
     $workspace.properties.parameters.enableNoPublicIp.value = $false

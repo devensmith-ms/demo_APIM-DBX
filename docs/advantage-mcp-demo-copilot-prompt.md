@@ -272,8 +272,8 @@ Run these from my machine with the Databricks CLI, using Azure CLI auth.
   - Databricks supports the managed MCP endpoint.
   - The support-boundary test proves the split.
 - **`docs/ARCHITECTURE.md`:** a Mermaid diagram of what was actually deployed.
-- **`scripts/stop-costs.ps1`:** stops the jumpbox and the warehouse.
-- **`scripts/teardown.ps1`:** deletes the resource group and both app registrations, after asking for confirmation.
+- **`scripts/stop-costs.ps1`:** stops the jumpbox and the warehouse.  Create the script but do not stop any services.
+- **`scripts/teardown.ps1`:** deletes the resource group and both app registrations, after asking for confirmation. Create the script but do not delete any services.
 
 ## 5. Definition of done
 - All Phase 7 tests pass.

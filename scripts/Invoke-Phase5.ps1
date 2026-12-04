@@ -4,9 +4,11 @@ param(
     [ValidateSet('Plan','Apply','Verify','Gate')][string]$Mode='Plan',
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9-]{0,62}$')][string]$EnvironmentName='advmcp',
     [string]$AzureConfigDirectory,
+    [switch]$PrivateWorkspace,
     [switch]$Approve
 )
 . (Join-Path $PSScriptRoot 'Phase5.Common.ps1')
+if($PrivateWorkspace -and $Mode -ne 'Verify') { throw '-PrivateWorkspace is only for explicit post-lockdown verification, never initial provisioning.' }
 if($Mode -eq 'Apply' -and !$Approve) { throw 'Phase 5 Apply requires -Approve after review and a fresh go; classic APIM Developer is billable.' }
 if(!$AzureConfigDirectory) { throw 'Supply the explicitly isolated operator AzureConfigDirectory.' }
 $root=Split-Path $PSScriptRoot
@@ -48,7 +50,8 @@ try {
     if($Mode -eq 'Verify') {
         $state=Get-Content -Raw $statePath | ConvertFrom-Json
         Test-Phase5Configuration $state $identity $phase4
-        & (Join-Path $PSScriptRoot 'Test-Phase2.ps1')
+        $expectedAccess=if($PrivateWorkspace){'Disabled'}else{'Enabled'}
+        & (Join-Path $PSScriptRoot 'Test-Phase2.ps1') -ExpectedPublicNetworkAccess $expectedAccess
         $response=Invoke-WebRequest -Uri "$($state.apiUrl)/functions/adv_mcp_demo/sales" -Method Post -Body '{}' -ContentType 'application/json' -MaximumRedirection 0 -SkipHttpErrorCheck -TimeoutSec 60
         if($response.StatusCode -ne 401 -or !$response.Headers['WWW-Authenticate']) { throw 'Unauthenticated gateway requests must return 401 with a Bearer challenge.' }
         if($state.stage -ne 'phase5-complete') { $state.stage='configuration-verified-obo-pending' }

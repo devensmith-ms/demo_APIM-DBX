@@ -2,6 +2,46 @@
 
 This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content/direct Gate A and Phase 4 Entra configuration passed. Phase 5 APIM and real user-A OBO/MCP are deployed and verified, including West-only Genie results and sanitized per-user telemetry. Databricks public access remains Enabled until the separately approved Phase 6. See the [build log](docs/BUILD_LOG.md).
 
+## Phase 6: workspace lockdown (prepared; awaiting go)
+
+The [isolated workspace template](infra/phase6.bicep) and [guarded wrapper](scripts/Invoke-Phase6.ps1) passed live provider validation and what-if: **0 Create, 1 Modify, 0 Delete, 40 Ignore**. The sole property delta is `publicNetworkAccess: Enabled -> Disabled`; `requiredNsgRules` remains `NoAzureDatabricksRules`. **No lockdown has been applied.**
+
+Databricks' documented PATCH supports tags only, so the template uses a preserved PUT snapshot. Existing writable parameters, top-level tags and provider authorizations are retained and fingerprinted; server-generated/read-only metadata is excluded. No Phase 2 stack replay, managed-group edits, endpoint/DNS/NSG/APIM/identity/role/consent change. Any additional preview delta is rejected.
+
+The same-principal public baseline has already returned **HTTP 200** as user A on `GET /api/2.0/preview/scim/v2/Me`. After approval, Apply:
+
+1. Revalidates, stops **only the saved tagged demo warehouse** if running, and requires no other compute/pools active. It never silently stops another workload.
+2. Applies the one-property lockdown and verifies the preserved settings. No automatic public rollback on a failed check.
+3. Requires an explicit network-denial **403** publicly, not a bad token, generic timeout or login-page redirect; reruns real user-A gateway OBO/MCP.
+4. Starts the existing jumpbox and stages static private-test code plus a nonce/principal-digest configuration. It stays ready for the required Bastion tests; existing VM runtime cost applies until the checks are completed.
+
+**No bearer is forwarded through ARM.** Windows materializes even protected Run Command inputs as arguments, so private proof instead signs in as A locally inside Bastion. Only ordinary isolated Azure CLI caches/local process memory hold tokens. The script never accepts a bearer argument or writes one to its proof file. Private proof must match the laptop's expected tenant/principal digest, exact request, private IP `10.41.2.5`, current nonce and post-lockdown time.
+
+```powershell
+.\scripts\Invoke-Phase6.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure
+# Only after reviewing the exact preview and receiving a fresh Phase 6 go:
+.\scripts\Invoke-Phase6.ps1 -Mode Apply -Approve -AzureConfigDirectory .\.azure\operator-azure
+```
+
+After Apply, connect through Bastion and run this **inside the jumpbox**:
+
+```powershell
+& 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile `
+    -File C:\ProgramData\AdvantageMcp\Test-Phase6PrivateAccess.ps1 -Login
+```
+
+Sign in as **demo user A**, not the operator, then open the workspace UI in jumpbox Edge and complete SSO. No VPN is needed. Report both results; do not send tokens or private proof files. The host then collects the sanitized proof and records the browser gate only after the actual user confirmation:
+
+```powershell
+.\scripts\Invoke-Phase6.ps1 -Mode Verify -AzureConfigDirectory .\.azure\operator-azure
+# Only after the user confirms the real post-lockdown browser UI:
+.\scripts\Invoke-Phase6.ps1 -Mode ConfirmBrowser -AzureConfigDirectory .\.azure\operator-azure
+```
+
+`ConfirmBrowser` restores the recorded original VM power state and marks `phase6-complete`; REST/TLS alone cannot do so. Completed-state Verify is configuration-only and starts no VM. For later private-path checks, [Phase 2 verification](scripts/Test-Phase2.ps1) accepts explicit `-ExpectedPublicNetworkAccess Disabled`, and [Phase 5 verification](scripts/Invoke-Phase5.ps1) accepts `-Mode Verify -PrivateWorkspace` with the jumpbox running. Their original public-enabled defaults are unchanged.
+
+Lockdown can interrupt workspace access during the update. No new recurring resources are added; existing APIM/Bastion/network and temporary VM/demo-SQL usage remain billable. Phase 7 tests are not included. Local checks: `.\tests\Test-Phase6Local.ps1 -TemplatePath .\.azure\advmcp\phase6-template.json`.
+
 ## Phase 5: private wildcard APIM (deployed and verified)
 
 The [gateway template](infra/phase5.bicep), [policy](policies/dbx-mcp.xml), [guarded wrapper](scripts/Invoke-Phase5.ps1) and [real-user SDK gate](tests/gate5.py) deployed the approved sixteen-create scope. Deployment `advmcp-phase5` succeeded; ignored runtime state is **phase5-complete**.

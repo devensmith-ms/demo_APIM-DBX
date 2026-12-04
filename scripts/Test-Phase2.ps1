@@ -1,6 +1,6 @@
 #requires -Version 7.0
 [CmdletBinding()]
-param()
+param([ValidateSet('Enabled','Disabled')][string]$ExpectedPublicNetworkAccess='Enabled',[switch]$ControlPlaneOnly)
 . (Join-Path $PSScriptRoot 'Phase2.Common.ps1')
 Assert-Phase1Context
 $group = "rg-$($env:PREFIX)-demo"
@@ -9,7 +9,7 @@ $scope = @('--resource-group',$group,'--subscription',$env:AZURE_SUBSCRIPTION_ID
 $workspace = Invoke-AzJson -Arguments @('rest','--method','get','--url',
     "https://management.azure.com$groupId/providers/Microsoft.Databricks/workspaces/dbw-$($env:PREFIX)-demo?api-version=2024-05-01",
     '--subscription',$env:AZURE_SUBSCRIPTION_ID)
-Assert-Phase2Workspace -Workspace $workspace -GroupId $groupId
+Assert-Phase2Workspace -Workspace $workspace -GroupId $groupId -ExpectedPublicNetworkAccess $ExpectedPublicNetworkAccess
 if ($workspace.properties.provisioningState -ne 'Succeeded' -or $workspace.tags.demo -ne 'advantage-mcp' -or
     $workspace.tags.owner -ne $env:OWNER_TAG) { throw 'Databricks workspace is not ready or lacks required tags.' }
 $workspaceHost = $workspace.properties.workspaceUrl
@@ -60,6 +60,10 @@ foreach ($definition in @(@{ suffix='ui'; group='databricks_ui_api' }, @{ suffix
     }
 }
 if (@($probeRecords | Where-Object host -eq $workspaceHost).Count -ne 1) { throw 'The private endpoint DNS records do not include the workspace hostname.' }
+if($ControlPlaneOnly) {
+    Write-Host 'Workspace/endpoints/NSG/DNS control-plane checks passed; no guest action, user authentication or browser test performed.'
+    return
+}
 $config = @{ workspaceHost = $workspaceHost; records = $probeRecords } | ConvertTo-Json -Depth 8 -Compress
 $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($config))
 $scriptPath = Join-Path $PSScriptRoot 'Test-DatabricksPrivateNetwork.ps1'
@@ -84,7 +88,11 @@ if ($output -notmatch 'Databricks private DNS and HTTPS probes passed.' -or $out
     throw "Private Databricks guest probes failed: $output"
 }
 Write-Host $output
-$assignment = Get-Phase2Metastore -WorkspaceHost $workspaceHost -WorkspaceId ([string]$workspace.properties.workspaceId)
-Write-Host "Unity Catalog assignment verified: $($assignment.metastore_id)."
+if($ExpectedPublicNetworkAccess -eq 'Enabled') {
+    $assignment = Get-Phase2Metastore -WorkspaceHost $workspaceHost -WorkspaceId ([string]$workspace.properties.workspaceId)
+    Write-Host "Unity Catalog assignment verified: $($assignment.metastore_id)."
+} else {
+    Write-Host 'Private-workspace mode: the laptop metastore request is intentionally not attempted. Authenticated private access requires its separate probe.'
+}
 Write-Host "Workspace URL: https://$workspaceHost"
 Write-Warning 'Phase 2 preview/browser gates remain: workspace admin > username > Previews > Managed MCP Servers = On; then verify the workspace UI in jumpbox Edge. This is not a Gate A MCP token/tool test and no compute was started.'

@@ -1,6 +1,40 @@
 # Advantage MCP demo deployment plan
 
-Status: Validated - Phase 5 deployed and live user-A OBO/MCP verified; Phase 6 not started
+Status: Validated - Phase 6 lockdown-only preview passed; Apply awaiting fresh go and later Bastion proof
+
+## Phase 6 implementation plan (preparation only)
+
+- Preserve the verified Phase 5 gateway and all existing identity, data, network and Key Vault configuration.
+- Prepare an exact workspace-only change: `publicNetworkAccess: Disabled`, retaining `requiredNsgRules: NoAzureDatabricksRules`. Do not replay the Phase 2 stack or update managed resource-group resources.
+- Research the current workspace update API and validate the smallest allowed change before a fresh Phase 6 go.
+- Prove authenticated direct access fails from this laptop, the same authorized call works privately from the jumpbox, and user-A gateway MCP still works. Browser UI verification through Bastion remains a real human gate, not inferred from TLS.
+- No VPN, new permanent resources/roles/identities/consent, APIM reconfiguration or Phase 7 data/grant changes. Start the existing jumpbox for the required Bastion verification and restore its recorded original power state after the user confirms the browser check.
+
+Research decisions:
+
+- Stable `2024-05-01` PATCH is documented for **tags only**. Use a standalone native Bicep workspace PUT with the exact current tags, authorization entries and parameter values preserved. Reject preview drift: zero creates/deletes and exactly one workspace modification, only `properties.publicNetworkAccess: Enabled -> Disabled`. `requiredNsgRules` is already `NoAzureDatabricksRules` and must remain so.
+- Existing Premium/VNet/SCC configuration, workspace/managed RG IDs, both approved endpoints, browser-authentication DNS and hub/spoke zone links must pass read-only checks before approval. Do not copy read-only workspace fields into the update or recreate private endpoints.
+- Inventory compute without starting it. No non-demo warehouses/classic clusters/pools are active. The saved demo warehouse was subsequently observed RUNNING; approved Apply may stop only tagged `advmcp-demo-sql` ID `3db7736e8cb7e84c`, then require all compute stopped before the workspace PUT. No other workload is stopped or deleted. Gateway verification can subsequently restart the same demo warehouse through ordinary use.
+- Same-user network proof uses identical `GET /api/2.0/preview/scim/v2/Me` requests: baseline public success as A before lockdown; after lockdown A is denied publicly while the same principal succeeds privately at `10.41.2.5`. Independent local tokens are used on each machine; no bearer is exported. Do not count invalid/expired credentials, generic timeouts or unauthenticated login-page TLS as authenticated success.
+- Researching protected VM parameters revealed that Windows materializes them as script arguments, so they are **not used** for bearer forwarding. The existing no-secret Run Command action stages static code and a nonce/tenant/principal-digest configuration only. The user signs in as A locally inside Bastion through an isolated guest Azure CLI profile. Private evidence contains only nonce, principal digest, HTTP status, private IP, method/path and time, read back with an allowlist. No token in ARM, guest/operator CLI arguments, custom output or token files; only normal Azure CLI caches/local process memory.
+- Browser UI remains a separate explicit human gate after automated private/public/gateway checks. Do not mark the phase complete or start Phase 7 solely from REST/HTTPS success.
+- Public workspace access is not disabled during Plan. After live validation/what-if and focused tests, obtain a fresh go covering the lockdown, demo-only compute stop and existing-VM/Bastion verification. No automatic public-access rollback if a check fails; preserve the secure state and diagnose.
+- Exclude server-generated `parameters.resourceTags` and parameter `type` metadata from writable PUT input while preserving actual top-level tags and all writable parameter values. Including `resourceTags` produced a rejected extra `NoEffect` delta; excluding that read-only field yields exactly the one real PNA delta. A stable sorted digest verifies preserved writable state after update.
+- Existing Phase 2/5 tools retain their public-enabled defaults. Post-lockdown callers must explicitly opt into `ExpectedPublicNetworkAccess Disabled` / `PrivateWorkspace`; private mode intentionally omits the impossible laptop-side metastore read and never pretends that omission is authenticated private proof.
+
+References: [workspace PATCH (tags only)](https://learn.microsoft.com/en-us/rest/api/databricks/workspaces/update?view=rest-databricks-2024-05-01), [workspace PUT](https://learn.microsoft.com/en-us/rest/api/databricks/workspaces/create-or-update?view=rest-databricks-2024-05-01), [inbound Private Link](https://learn.microsoft.com/en-us/azure/databricks/security/network/front-end/front-end-private-connect), [managed Run Command protected parameters](https://learn.microsoft.com/en-us/azure/virtual-machines/windows/run-command-managed), [Run Command 2025-04-01 contract](https://learn.microsoft.com/en-us/azure/templates/microsoft.compute/2025-04-01/virtualmachines/runcommands).
+
+- [x] All Phase 6 validation checks pass
+  - [x] Documented API contracts and preserved PUT shape; no unsupported property PATCH
+  - [x] Exact endpoints, DNS/NSG, workspace and persisted gateway/control-plane gates
+  - [x] Bicep/provider validation and exact one-field what-if
+  - [x] Actual authenticated public baseline as user A
+  - [x] Focused/dependent tests and parser verification recorded in final validation workflow
+  - [x] Role/policy review and validation proof recorded
+  - [x] Node.js, Docker and packaging: not applicable
+- [ ] Fresh Phase 6 go; no ingress change yet
+- [ ] Post-lockdown public denial, user-executed private proof and actual gateway regression
+- [ ] Actual browser UI confirmation, then VM power restoration and phase completion
 
 ## Phase 5 deployed result
 
@@ -325,6 +359,8 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 
 ## Role Assignment Verification
 
+- Phase 6: no new role/identity/consent or authorization entries. Workspace provider authorizations and all writable network/storage/encryption parameters/tags are preserved; the exact live what-if has only the PNA delta. Existing operator rights cover workspace update, tagged demo warehouse stop and existing-VM actions; user A needs only its existing Databricks access for the local guest proof. No laptop bearer is sent to ARM or the VM. Native managed-group resources are not declared.
+
 - Phase 5: only the existing `id-advmcp-apim` UAMI is attached to the new service. No Azure/Entra role assignment, new identity or permission/consent change. Its federated assertion authenticates the gateway application; the Databricks token remains delegated to each caller. Existing App Insights local ingestion supports the referenced logger without a new monitoring role. The exact preview has no changes to identity, Graph, networking, DNS or Key Vault resources.
 
 - Phase 4: verified the compiled Graph modules contain only the two app registrations, their service principals, the gateway's FIC and the two exact delegated consent grants. No Azure/Entra role assignment, application permission, secret or certificate is created. The UAMI is a federated credential, not a Databricks data principal; Unity Catalog continues to use the delegated user. Consent uses service-principal object IDs, not application/client IDs.
@@ -336,6 +372,17 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 - Live no-VPN access roles verified: VM identity `f9af654b-781b-4d79-819d-c09b9aea5ba9` has Secrets User only on `jumpbox-admin-password`; the approved operator has Administrator Login at `vm-advmcp-jump`. Neither role grants tenant-wide privileges.
 
 ## 7. Validation Proof
+
+### Phase 6 preserved lockdown validation (2026-12-04)
+
+- Timestamp `2026-12-04T19:33:03.9637591Z`. `.\scripts\Invoke-Phase6.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure` passed full non-mutating preflight, actual user-A public HTTP 200 baseline, native Bicep compilation, live provider validation and structured what-if.
+- Exact preview: **0 Create, 1 Modify, 0 Delete, 40 Ignore**. Only `properties.publicNetworkAccess: Enabled -> Disabled` on the existing workspace. `requiredNsgRules` remains unchanged; no endpoint/DNS/NSG/managed-group/APIM/identity/role/data write. Initial read-only `resourceTags` NoEffect noise was rejected and eliminated from PUT input rather than ignored.
+- The fresh context matches existing completed Phase 5/OBO proof. Both private endpoints/connection groups, live DNS record/NIC agreement, hub/spoke zone links and NSG ports pass control-plane verification with no guest/VM action.
+- The saved demo warehouse was observed RUNNING; no non-demo warehouses/classic clusters/pools were active. The plan explicitly proposes stopping only the saved/tagged demo warehouse under fresh approval, then verifying all compute stopped before the update. Plan did not stop/start any compute.
+- `Test-Phase6Local.ps1` passed preservation/order-stable fingerprint/drift rejection, one-property preview, public/private mode gates, stale/wrong-principal proof rejection and no guest bearer argument. Directly affected `Test-Phase2Local.ps1` and `Test-Phase5Local.ps1` pass; all changed/new PowerShell files parse.
+- Static identity/scope review passed: only one existing workspace resource in Bicep, no new grants/roles or network/resources. Both old public-enabled verification defaults remain guarded; explicit private flags are required after lockdown.
+- The guest test intentionally requires local interactive user-A auth and records only nonce/principal digest/status/IP/method/path/time. Windows protected parameters were not selected because their argument materialization could expose a bearer to guest process telemetry. No token relay, private-key helper, secret file/store or new Run Command resource.
+- Actual public denial, private authenticated 200, gateway after lockdown and browser UI are post-approval gates, **not yet passed/claimed**. No Phase 6 state exists and public access is still Enabled. The existing VM remains deallocated. No Node.js/Docker/package/runtime changes or new recurring resources.
 
 ### Phase 5 live provider validation and what-if (2026-12-04)
 

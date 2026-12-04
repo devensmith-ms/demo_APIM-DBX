@@ -2,17 +2,18 @@
 . (Join-Path $PSScriptRoot 'Phase1.Common.ps1')
 
 function Assert-Phase2Workspace {
-    param([Parameter(Mandatory)]$Workspace, [Parameter(Mandatory)][string]$GroupId)
+    param([Parameter(Mandatory)]$Workspace, [Parameter(Mandatory)][string]$GroupId,
+        [ValidateSet('Enabled','Disabled')][string]$ExpectedPublicNetworkAccess='Enabled')
     $properties = $Workspace.properties
     if ($Workspace.id -ne "$GroupId/providers/Microsoft.Databricks/workspaces/dbw-$($env:PREFIX)-demo" -or
         $Workspace.location -ne $env:AZURE_LOCATION -or $Workspace.sku.name -ne 'premium' -or
-        $properties.publicNetworkAccess -ne 'Enabled' -or $properties.requiredNsgRules -ne 'NoAzureDatabricksRules' -or
+        $properties.publicNetworkAccess -ne $ExpectedPublicNetworkAccess -or $properties.requiredNsgRules -ne 'NoAzureDatabricksRules' -or
         $properties.managedResourceGroupId -ne "/subscriptions/$($env:AZURE_SUBSCRIPTION_ID)/resourceGroups/rg-$($env:PREFIX)-dbx-managed" -or
         $properties.parameters.enableNoPublicIp.value -ne $true -or
         $properties.parameters.customVirtualNetworkId.value -ne "$GroupId/providers/Microsoft.Network/virtualNetworks/vnet-$($env:PREFIX)-dbx" -or
         $properties.parameters.customPublicSubnetName.value -ne 'snet-dbx-host' -or
         $properties.parameters.customPrivateSubnetName.value -ne 'snet-dbx-container') {
-        throw 'Databricks configuration differs from the Phase 2 Premium/VNet/SCC/temporary-public-access contract.'
+        throw 'Databricks configuration differs from the expected Premium/VNet/SCC/public-access contract.'
     }
 }
 
