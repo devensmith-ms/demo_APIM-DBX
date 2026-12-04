@@ -1,6 +1,51 @@
 # Advantage MCP demo deployment plan
 
-Status: Validated - Phase 4 deployed and verified; Phase 5/APIM not started
+Status: Validated - Phase 5 deployed and live user-A OBO/MCP verified; Phase 6 not started
+
+## Phase 5 deployed result
+
+- `advmcp-phase5` Succeeded, correlation `269504eb-0176-4d9f-a448-eadd75e0c942`, timestamp `2026-12-04T18:22:56.574761Z`. Service `apim-advmcp-demo`, classic Developer/capacity one, External, platform `stv2.1`; existing UAMI and subnet only.
+- Gateway base `https://apim-advmcp-demo.azure-api.net/dbx-mcp`. All sixteen planned IaC creates succeeded without modifying networking, identities/roles/consent, monitoring resources, Key Vault or Databricks settings. Service inventory also contains Azure's automatically provisioned `echo` sample API, left untouched; no per-managed-endpoint MCP registration was added.
+- Actual Graph/APIM read-back passed. Verifier-only fixes handle APIM's `East US` display location, omitted default-HTTP GET type marker and the JSON/escaped-XML policy export contract. Region/type rejection remains strict. No service/policy redeployment was used.
+- Jumpbox private DNS/HTTPS and anonymous gateway 401/Bearer checks passed. The preexisting jumpbox was temporarily started from deallocated for the guest probe, then restored and verified deallocated.
+- Both actual user-A gateway MCP endpoints accepted the v2 `mcp.access` token and passed initialize/list/call, protocol `2025-11-25`. Functions returned West/12,500/3,305,949.12. Same Genie conversation subsequently completed through APIM with SQL success and only West/matching revenue. No PAT, direct route or alternate identity/token-family fallback.
+- At `2026-12-04T18:42:48.0616893Z`, the bounded telemetry query verified twelve completed traces, all matching user A and containing path/status, with zero token/body-like context. Service/API frontend/backend body bytes are zero and captured headers empty. Evidence is ignored `gate5-result.json` and `phase5-telemetry-evidence.json`; state is `phase5-complete`.
+- Remaining later gates: no Phase 6 lockdown yet, no claim of full Phase 7 user-B/SQL/negative-access coverage or measured long-duration SSE behavior. Existing Developer cost continues; no production SLA.
+
+## Phase 5 implementation plan
+
+- Preserve completed Phases 1-4 and the confirmed subscription/tenant/East US group.
+- Prepare classic APIM Developer, external VNet injection into existing `snet-apim`, existing APIM UAMI, private Databricks backend, one wildcard HTTP API and zero-body Application Insights diagnostics.
+- Validate current APIM network/public-IP/schema/policy requirements and secretless user-preserving OBO before finalizing implementation. Do not copy the specification's token-error-body trace or read/consume streaming responses.
+- Use Bicep and guarded PowerShell, with focused policy/scope tests and provider validation/what-if. No Phase 6 Databricks lockdown.
+- Present the validated exact changes, cost and runtime-test gates for a fresh Phase 5 go before provisioning APIM.
+
+Research decisions:
+
+- Keep classic **Developer**, capacity one, **External** injection, existing `10.40.0.0/24` subnet/NSG and the existing UAMI. Official current guidance confirms Developer injection support and an optional customer-owned public IP; omit that extra resource and use the platform-managed public IP. No subnet, NSG, NAT or DNS changes are required by the observed configuration.
+- Use native, narrowly scoped `Microsoft.ApiManagement` Bicep resources at stable API `2024-05-01`, supported by the live provider. Existing monitoring and private DNS are references only. No AI gateway resource or per-MCP registration.
+- Preserve the caller bearer token before the managed-identity policy can overwrite Authorization; URI-encode both assertions. Use OBO only, and fail closed on token/MI/exchange errors. Never trace the OBO response body or tokens. Check the returned token's user/tenant/audience/expiry before forwarding.
+- Cache tokens internally by tenant/gateway app/user oid, for at most 2,700 seconds and never beyond backend-token expiry minus a safety margin. Authenticate every incoming request, even on a cache hit. Do not cache MCP responses.
+- Use one HTTPS-only, subscription-free HTTP API with only GET/POST/DELETE wildcard operations. Backend certificate name/chain verification stays enabled. Disable redirect-following and response/request retry buffering; never inspect a backend MCP response body.
+- Service/API diagnostics capture zero body bytes and no headers. Explicit traces contain caller oid, path, status only; auth errors return a Bearer challenge without leaking upstream error bodies. No logging of query strings or caller Authorization.
+- Phase 5 Apply verification must distinguish ARM configuration/DNS/negative-auth checks from actual MI assertion/OBO and real-user MCP success. No claim of working OBO from a FIC or deployment alone. Reuse the jumpbox private-DNS verifier; no laptop VPN.
+- Retail price lookup returned **USD 0.0658/hour** for East US **Developer Unit**, approximately **USD 48.03 per 730-hour month** before telemetry/data transfer/taxes. Excluded the free Developer Workspace Pack meter. Existing infrastructure/warehouse costs continue. Developer has no production SLA; production should use Premium/Premium v2 and the appropriate internal/WAF design.
+- **Publisher input resolved:** the user supplied the actual contact, saved only in ignored azd configuration. No owner/operator address was inferred or fictitious contact used. Live provider validation/what-if now pass with that real input; no contact value is copied into tracked files.
+
+References checked: [classic external VNet injection/public IP](https://learn.microsoft.com/en-us/azure/api-management/api-management-using-with-vnet), [NSG dependencies](https://learn.microsoft.com/en-us/azure/api-management/virtual-network-reference), [stable service API](https://learn.microsoft.com/en-us/azure/templates/microsoft.apimanagement/2024-05-01/service), [Entra validation](https://learn.microsoft.com/en-us/azure/api-management/validate-azure-ad-token-policy), [MI policy](https://learn.microsoft.com/en-us/azure/api-management/authentication-managed-identity-policy), [SSE constraints](https://learn.microsoft.com/en-us/azure/api-management/how-to-server-sent-events), [diagnostics schema](https://learn.microsoft.com/en-us/azure/templates/microsoft.apimanagement/2024-05-01/service/apis/diagnostics).
+
+- [x] All Phase 5 validation checks pass
+  - [x] Existing state/context, stable API, unused subnet/NSG/monitoring, public-IP requirements and global-name inventory
+  - [x] Warning-free Bicep compilation, XML/PowerShell parsing and focused policy/template/create-only tests
+  - [x] Six SDK/identity/result fixture tests; Pylance signature compatibility and new-client syntax checks
+  - [x] Static review: existing UAMI only, no new Azure/Entra roles or delegated permissions, no MCP-body reads/logging/response caching
+  - [x] Actual publisher email provided in ignored environment
+  - [x] Live provider validation and structured what-if: exactly sixteen creates, zero edits/deletes
+  - [x] Node.js, Docker and application packaging: not applicable
+
+- [x] Fresh Phase 5 deployment go after reviewed preview and costs
+
+The wrapper defaults to Plan and does not infer a publisher email. It rechecks Phase 3/4 gates and real Graph settings before provisioning. Apply is initial-create-only and records partial state rather than replaying failed services. Verification separates ARM settings, jumpbox DNS and anonymous 401 challenges from actual per-user MI/OBO/MCP. The separate SDK gate uses the existing isolated user-A profile and gateway audience; it never replaces direct Gate A, uses no PAT and tests the known West summary result. Phase 5's actual tests have now passed; Genie completion was additionally polled rather than inferred from acceptance.
 
 ## Phase 4 deployed result
 
@@ -280,6 +325,8 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 
 ## Role Assignment Verification
 
+- Phase 5: only the existing `id-advmcp-apim` UAMI is attached to the new service. No Azure/Entra role assignment, new identity or permission/consent change. Its federated assertion authenticates the gateway application; the Databricks token remains delegated to each caller. Existing App Insights local ingestion supports the referenced logger without a new monitoring role. The exact preview has no changes to identity, Graph, networking, DNS or Key Vault resources.
+
 - Phase 4: verified the compiled Graph modules contain only the two app registrations, their service principals, the gateway's FIC and the two exact delegated consent grants. No Azure/Entra role assignment, application permission, secret or certificate is created. The UAMI is a federated credential, not a Databricks data principal; Unity Catalog continues to use the delegated user. Consent uses service-principal object IDs, not application/client IDs.
 
 - Status: Verified in code.
@@ -289,6 +336,24 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 - Live no-VPN access roles verified: VM identity `f9af654b-781b-4d79-819d-c09b9aea5ba9` has Secrets User only on `jumpbox-admin-password`; the approved operator has Administrator Login at `vm-advmcp-jump`. Neither role grants tenant-wide privileges.
 
 ## 7. Validation Proof
+
+### Phase 5 live provider validation and what-if (2026-12-04)
+
+- Timestamp: `2026-12-04T17:46:12.5303049Z`. The actual publisher contact was supplied and saved only in the ignored `advmcp` azd environment; no contact value appears in tracked configuration or this log.
+- `.\scripts\Invoke-Phase5.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure` passed: fresh Phase 3/4 gates and Graph configuration, exact existing UAMI/group/subnet, APIM absence/global-name availability, warning-free build, live resource-group provider validation and structured what-if.
+- Exact preview: **16 Create, 0 Modify, 0 Delete, 40 Ignore**, all creates at the approved `apim-advmcp-demo` service/child IDs. Classic Developer/capacity one, External, only the existing UAMI and exact existing subnet; no customer-owned public IP. Detailed preview and real parameters remain ignored under `.azure\advmcp`.
+- `.\tests\Test-Phase5Local.ps1 -TemplatePath .\.azure\advmcp\phase5-template.json` and all **six** SDK/identity/result fixtures passed again after the real Plan. Existing parser/Pylance checks remain applicable; no code or dependency change was needed for this input.
+- Static identity/permission review passed: no new role/consent/identity or network/Key Vault/Databricks resource changes. The template creates only the APIM service, six named values, pinned backend, one HTTPS HTTP API, three wildcard methods, streaming-safe policy, existing-resource logger and two zero-body/header diagnostics.
+- APIM runtime policy execution, MI assertion/OBO, real user-A gateway MCP and live telemetry/streaming remain untested until provisioning. No deployment state exists and no APIM has been created. Await a fresh **Phase 5 go** after reviewing the incremental service cost/time.
+
+### Phase 5 local validation and input gate (2026-12-04)
+
+- `az bicep build --file .\infra\phase5.bicep --outfile .\.azure\advmcp\phase5-template.json --only-show-errors` passed without warnings. No publisher parameter value was invented for this compilation.
+- `.\tests\Test-Phase5Local.ps1 -TemplatePath .\.azure\advmcp\phase5-template.json` passed: approval/publisher rejection, unbuffered/non-redirecting forwarding, no sensitive traces/MCP-body access, caller preservation before MI, per-user expiry-bounded cache, exact caller audiences and the sixteen-create boundary. All new PowerShell parses.
+- Six existing/new official-SDK tests pass with the verified x64 Gate A environment. Pylance checks the generalized identity guard's six compatible callers and the new gateway client's syntax; direct Gate A remains strictly Databricks by default.
+- Read-only Azure inventory confirms no APIM, exact unused/nondelegated subnet and NSG/Storage endpoint, existing monitoring, registered stable provider and available proposed global name. Existing App Insights local ingestion authentication is enabled and public ingestion Enabled, so the existing instrumentation-key logger contract requires no new role or monitoring change; no key value was logged.
+- azure-validate workflow started after `Ready for Validation`, loaded the plan/checklist and reached `AddValidationSteps`. The actual `Invoke-Phase5.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure` reverified all Phase 4 Graph settings and then **stopped with the expected missing-publisher input error**, before provider validation, what-if or deployment.
+- **Not passed/not claimed:** live APIM provider/policy validation, structured what-if, deployment, actual network/MI/OBO/MCP/streaming or telemetry runtime. Do not mark Phase 5 Validated or invoke deployment until the actual contact is supplied and the remaining checks pass. No Phase 5 state exists.
 
 ### Phase 4 Graph preparation (2026-12-04)
 

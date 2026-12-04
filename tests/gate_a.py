@@ -52,14 +52,14 @@ def az_json(arguments: list[str], config_directory: Path) -> dict[str, Any]:
     return response
 
 
-def validate_identity(token: str, expected_user: str, tenant: str) -> None:
+def validate_identity(token: str, expected_user: str, tenant: str, *, audience: str = DBX_RESOURCE) -> None:
     # Diagnostic guard only; the actual endpoint must validate the signed token.
     parts = token.split(".")
     if len(parts) != 3:
         raise ValueError("Azure CLI did not return a JWT.")
     claims = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
     identities = [claims.get(key, "") for key in ("upn", "preferred_username", "unique_name")]
-    if claims.get("tid") != tenant or claims.get("aud") != DBX_RESOURCE or claims.get("exp", 0) <= time.time():
+    if claims.get("tid") != tenant or claims.get("aud") != audience or claims.get("exp", 0) <= time.time():
         raise ValueError("Wrong tenant/audience or expired Entra token; no MCP request sent.")
     if expected_user.casefold() not in [str(value).casefold() for value in identities]:
         raise ValueError("The token is not demo user A; no MCP request sent.")

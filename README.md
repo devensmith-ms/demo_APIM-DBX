@@ -1,6 +1,53 @@
 # Advantage MCP demo
 
-This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content and real-user direct MCP Gate A have passed, including a completed Genie query with user A's row filtering. Phase 4 Entra identities, federation settings and delegated consent are deployed and verified. APIM is not deployed. See the [build log](docs/BUILD_LOG.md).
+This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content/direct Gate A and Phase 4 Entra configuration passed. Phase 5 APIM and real user-A OBO/MCP are deployed and verified, including West-only Genie results and sanitized per-user telemetry. Databricks public access remains Enabled until the separately approved Phase 6. See the [build log](docs/BUILD_LOG.md).
+
+## Phase 5: private wildcard APIM (deployed and verified)
+
+The [gateway template](infra/phase5.bicep), [policy](policies/dbx-mcp.xml), [guarded wrapper](scripts/Invoke-Phase5.ps1) and [real-user SDK gate](tests/gate5.py) deployed the approved sixteen-create scope. Deployment `advmcp-phase5` succeeded; ignored runtime state is **phase5-complete**.
+
+**Gateway base:** https://apim-advmcp-demo.azure-api.net/dbx-mcp
+
+- Functions: https://apim-advmcp-demo.azure-api.net/dbx-mcp/functions/adv_mcp_demo/sales
+- Genie: https://apim-advmcp-demo.azure-api.net/dbx-mcp/genie/01f1ef68f3b6170aadf8374f146628ac
+
+Both endpoints passed actual user-A gateway-token initialize/tools-list/tools-call with no direct/PAT/identity fallback. The functions call returned West, **12,500** rows and revenue **3,305,949.12**. The same Genie conversation was polled through APIM to **COMPLETED**, SQL **SUCCEEDED**, returning West only with matching revenue. The completed-query evidence is retained in `gate5-result.json`; future pending query responses still require polling.
+
+Configuration read-back confirms classic Developer/External, the existing UAMI/subnet, pinned TLS-validated backend, exact named values/wildcard methods and zero-body/zero-header diagnostics. Anonymous requests return **401** with a Bearer challenge. Jumpbox private DNS/HTTPS checks passed; the temporarily started VM was restored to its original **deallocated** state.
+
+Azure also provisioned its default `echo` sample API. It was not modified/deleted; `dbx-mcp` is the sole Databricks MCP API and still covers every managed endpoint with the same three wildcard operations.
+
+Observed telemetry includes **12** completed traces in the checked window: all match user A and contain path/status, with no token/body-like context. Both service/API diagnostics independently have zero captured body bytes and headers. This is bounded test evidence, not a claim about every future log. Full user-B, SQL and negative-access tests remain Phase 7.
+
+```powershell
+# Current completed deployment: Verify needs the existing jumpbox running.
+.\scripts\Invoke-Phase5.ps1 -Mode Verify -AzureConfigDirectory .\.azure\operator-azure
+.\scripts\Invoke-Phase5.ps1 -Mode Gate -AzureConfigDirectory .\.azure\operator-azure
+# Initial-create workflow only; do not replay against the existing service/state:
+# Only for an environment without a configured publisher contact:
+azd env set APIM_PUBLISHER_EMAIL <actual-publisher-contact-email>
+.\scripts\Invoke-Phase5.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure
+# Only after a successful reviewed preview and fresh Phase 5 go:
+.\scripts\Invoke-Phase5.ps1 -Mode Apply -Approve -AzureConfigDirectory .\.azure\operator-azure
+```
+
+The validated change is **sixteen creates**, all under new `apim-advmcp-demo`: classic Developer capacity one, External injection in the existing subnet, six named values, pinned private backend, one HTTPS/subscription-free HTTP API, GET/POST/DELETE wildcard operations, policy, App Insights logger and explicit zero-body/zero-header service/API diagnostics. No subnet/NSG/DNS edits, customer-owned public IP, new identity/role/consent, per-server MCP registration or AI gateway. Current Microsoft guidance supports a platform-managed public IP for external injection.
+
+The policy saves the caller before managed-identity authentication, URI-encodes assertions, checks the delegated result's oid/tenant/audience/expiry, and caches by tenant/app/user for at most 45 minutes (shorter when token expiry requires). It never reads an MCP body or follows backend redirects, never buffers SSE, and traces only caller oid/path/status, not OBO error bodies or tokens.
+
+Apply verifies private DNS from the existing jumpbox and anonymous 401/Bearer behavior, then runs the real user-A SDK gate through APIM. Only the live gate marks `phase5-complete`; deployment/configuration alone is `configuration-verified-obo-pending`. The cached isolated A session acquired the gateway scope without another sign-in. If a later run requires interaction, stop for the user rather than use the operator or another token family.
+
+Azure read-back differs from create input: service location can be `East US`, and HTTP API GETs can omit the create-only `apiType` marker. The verifier handles those documented shapes while still rejecting other regions/non-HTTP/native-MCP types. Policy reads explicitly request JSON with escaped XML (`format=xml`), avoiding the raw-XML/BOM CLI export issue. These were verifier-only fixes; no APIM redeployment or architecture change was needed.
+
+Observed public East US Developer Unit price: **USD 0.0658/hour**, approximately **USD 48.03/month at 730 hours**, before telemetry/data transfer/taxes. The free Workspace Pack meter is not the service price. Developer has no production SLA; production should use Premium/Premium v2 with the appropriate internal/WAF design. Existing infrastructure/warehouse costs continue. APIM provisioning can take **30-60 minutes**. Phase 6 lockdown is not included.
+
+Local checks:
+
+```powershell
+az bicep build --file .\infra\phase5.bicep --outfile .\.azure\advmcp\phase5-template.json
+.\tests\Test-Phase5Local.ps1 -TemplatePath .\.azure\advmcp\phase5-template.json
+& '.\.azure\gate-a-venv\Scripts\python.exe' -m unittest discover -s .\tests -p test_gate_a.py -v
+```
 
 ## Phase 4: Entra identities (deployed and verified)
 

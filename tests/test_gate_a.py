@@ -6,6 +6,7 @@ import unittest
 import httpx
 
 import gate_a
+import gate5
 
 
 class IdentityTests(unittest.TestCase):
@@ -33,6 +34,21 @@ class IdentityTests(unittest.TestCase):
         text = gate_a.redact("Bearer sensitive-token west@example.invalid", "sensitive-token")
         self.assertNotIn("sensitive-token", text)
         self.assertNotIn("west@example.invalid", text)
+
+    def test_gateway_audience_requires_explicit_opt_in_not_a_direct_gate_fallback(self):
+        token = self.token(aud="gateway-app")
+        with self.assertRaises(ValueError):
+            gate_a.validate_identity(token, "west@example.invalid", "demo-tenant")
+        gate_a.validate_identity(token, "west@example.invalid", "demo-tenant", audience="gateway-app")
+
+    def test_gateway_summary_checks_actual_user_a_results(self):
+        summary = {"region": "West", "row_count": 12500, "total_sales": "3305949.12"}
+        def endpoint():
+            return {"tools_call": {"result_excerpt": json.dumps({"structuredContent": {"rows": [[json.dumps(summary)]]}})}}
+        gate5.verify_west_summary(endpoint())
+        summary["region"] = "East"
+        with self.assertRaises(ValueError):
+            gate5.verify_west_summary(endpoint())
 
 
 class ProtocolTests(unittest.IsolatedAsyncioTestCase):
