@@ -86,7 +86,7 @@ var nsgDefinitions = [
     rules: [
       { name: 'AllowApimHttps', priority: 100, direction: 'Inbound', access: 'Allow', protocol: 'Tcp', source: apimPrefix, destination: privateEndpointPrefix, ports: ['443'] }
       { name: 'AllowJumpboxHttps', priority: 110, direction: 'Inbound', access: 'Allow', protocol: 'Tcp', source: jumpboxPrefix, destination: privateEndpointPrefix, ports: ['443'] }
-      { name: 'AllowComputePrivateLink', priority: 120, direction: 'Inbound', access: 'Allow', protocol: 'Tcp', source: computePrefix, destination: privateEndpointPrefix, ports: ['443', '6666', '8443-8451'] }
+      { name: 'AllowComputePrivateLink', priority: 120, direction: 'Inbound', access: 'Allow', protocol: 'Tcp', source: computePrefix, destination: privateEndpointPrefix, ports: ['443', '3306', '6666', '8443-8451'] }
       { name: 'DenyOtherInbound', priority: 4096, direction: 'Inbound', access: 'Deny', protocol: '*', source: '*', destination: '*', ports: ['*'] }
       { name: 'DenyComputeOutbound', priority: 100, direction: 'Outbound', access: 'Deny', protocol: '*', source: privateEndpointPrefix, destination: computePrefix, ports: ['*'] }
     ]

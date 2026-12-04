@@ -1,6 +1,132 @@
 # Advantage MCP demo deployment plan
 
-Status: Phase 1 infrastructure and automated access verification passed - awaiting real Bastion browser sign-in
+Status: Approved - Phase 4 preparation only; validation in progress and Apply awaiting a fresh go
+
+## Phase 4 implementation plan
+
+Phase 3 and real-user Gate A passed. The user requested the next phase and then confirmed activation of an application-admin role. A fresh Graph check now finds a supported active consent role (Global Administrator); the agent did not activate or assign it.
+
+- Use the native Microsoft Graph Bicep extension, pinned `v1.0:1.0.0`, which compiles with installed Bicep `0.46.1`. No CLI fallback or new deployment identity is necessary.
+- Create only `advmcp-dbx-mcp-gateway` and `advmcp-dbx-mcp-client` plus their enterprise applications in the confirmed demo tenant. Both are single-tenant and tagged with demo/owner strings (Entra tags are not ARM key-value tags). The first-party Databricks principal already exists and is read-only.
+- Gateway: v2 access tokens (`api.requestedAccessTokenVersion: 2`, the Graph equivalent of the older manifest property), `api://<appId>/mcp.access`, and one delegated AzureDatabricks `user_impersonation` permission. No application permission, app role, secret or certificate.
+- Client: device-code/public-client flow plus only `http://localhost`, with delegated gateway `mcp.access`. No implicit grants, SPA/web redirect, client secret or Databricks application role.
+- Preauthorize only Azure CLI `04b07795-8ddb-461a-bbee-02f9e1bf7b46`, the new demo client and the current documented VS Code client `aebc6443-996d-45c2-90f0-388ff96faa56`, for only the new gateway scope. These first-party clients need no separate tenant service-principal creation during this phase.
+- Trust the existing `id-advmcp-apim` UAMI: principal ID `6d60f6be-623d-44f9-a0c8-4c12721c6bcc`, tenant v2 issuer and audience `api://AzureADTokenExchange`. Its client ID `c353b3ef-84c8-4471-9129-85e76eb8fef6` is not the FIC subject. Do not attach this identity to another compute resource just to test it.
+- Admin consent creates exactly two `AllPrincipals` delegated grants: gateway -> Databricks `user_impersonation`, and demo client -> gateway `mcp.access`. These are organizational consent grants for these named app/resource/scope pairs, not directory permissions or a bypass of Databricks caller privileges.
+- Use sequential bootstrap/configuration modules to avoid app-ID/preauthorization cycles. No integration into earlier `azd` hooks. The wrapper requires persisted Gate A, the isolated operator profile, confirmed RG/identity, absent app/unique-name/SP collisions and active consent authority before Apply.
+- Plan is GET-only Graph/ARM inventory plus Bicep compilation and ARM **Template-level** validation. Graph Bicep does not support what-if; do not describe the template check as a successful Graph write or OBO test. Apply saves deployment state and reads back both apps/SPs, exact scope/preauthorization/FIC and both consent grants; partial deployment cannot be blindly replayed.
+- No APIM spend, managed-identity assignment change, Key Vault, Databricks/network setting, policy exception or Phase 6 lockdown. Actual managed-identity client assertion and OBO runtime validation wait for the separately approved APIM phase.
+
+Phase 4 recipe: resource-group-scoped Azure CLI orchestration of native Graph Bicep, existing isolated operator credentials, no Node.js/application runtime or Docker.
+
+- [ ] All Phase 4 validation checks pass
+  - [x] GET inventory: tenant/subscription/group/UAMI, absent named apps/SPs, real Gate A and enabled Databricks scope
+  - [x] Active supported Entra admin-consent role after user activation
+  - [x] Native Graph extension compilation and ARM template validation
+  - [ ] Focused PowerShell approval/authority/Gate A/federation/consent/template-isolation tests and parser checks
+  - [ ] Static role/permission review; exact two delegated grants, no Entra/Azure role assignments
+  - [x] Node.js, Docker, app packaging and ARM what-if: not applicable to Graph-only identity configuration
+
+References: [Graph Bicep resource types](https://learn.microsoft.com/en-us/graph/templates/bicep/reference/overview), [unsupported what-if](https://learn.microsoft.com/en-us/graph/templates/bicep/limitations), [UAMI federation](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-config-app-trust-managed-identity), [delegated grants](https://learn.microsoft.com/en-us/graph/api/oauth2permissiongrant-post), [admin consent roles](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/grant-admin-consent), [VS Code client ID](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-mcp-server-vscode).
+
+### Phase 3 Gate A result
+
+User A completed the isolated browser sign-in. Both original workspace MCP endpoints accepted the actual Azure Databricks Entra user token and passed initialize, tools/list and tools/call with protocol `2025-11-25`. The functions schema-only route worked unchanged and exposed both expected functions; `sales_summary('West')` returned 12,500 rows and revenue 3,305,949.12. No PAT, alternate token family, function-suffix fallback or gateway was used.
+
+Genie initially returned `PENDING_WAREHOUSE`. Its advertised poll tool subsequently returned `COMPLETED`, with SQL `SUCCEEDED` and a single West result totaling 3,305,949.12. The generated SQL grouped visible regions without a West-specific predicate, demonstrating A's live row filtering. User B runtime/negative-access checks remain separate later tests, not inferred from A.
+
+Ignored state is now `phase3-complete`. Sanitized protocol and completed-query evidence persists in `gate-a-result.json`; no token is written. Cached isolated token acquisition and the unchanged shared/default Azure CLI context were verified. Phase 3 safety tests, all four SDK fixtures and the completion wrapper's PowerShell parser check pass. Phase 4 Entra registrations and Phase 5 APIM remain unstarted and require their own phase approval.
+
+### Phase 3 Apply result
+
+Warehouse `3db7736e8cb7e84c`, catalog `adv_mcp_demo` and Genie `01f1ef68f3b6170aadf8374f146628ac` now exist. All fourteen SQL statements and twelve scoped grants succeeded after the storage repair. Live checks verified 50,000 sales rows (12,500 per region), 40 stores, 20 brands, 20 finance rows, installed row-filter DDL and both functions as the operator. Both analysts are active non-admin users with workspace/SQL entitlements, warehouse CAN USE, Genie CAN RUN, sales SELECT and function EXECUTE. Catalog/schema usage grants were also checked; A has finance SELECT, B does not, and neither has effective security-table SELECT.
+
+Genie initially rejected its serialized payload with HTTP 400 `INVALID_PARAMETER_VALUE`: `data_sources.tables must be sorted by identifier`. Sorted only those identifiers, added a focused regression, and reran Phase 3 safety/parse checks successfully. Surgical recovery created only the missing Genie and patched/read back the two approved CAN RUN grants; no SQL replay, duplicated users/warehouse or broader permission change. The wrapper now saves a SQL-complete checkpoint before Genie creation.
+
+Content was saved as `content-created-gate-a-pending` before the separate user-A interactive login and direct MCP test. Operator SQL and effective grants alone are not proof of analyst runtime isolation or Entra-user MCP acceptance. No Phase 4/5, APIM, auth/route fallback or lockdown is approved by the content checks.
+
+Gate A retry history: the prior login was interrupted before authentication. A cache-only client run recorded Azure CLI `Please run 'az login'` with zero MCP endpoints contacted. A browser retry using only process-scoped broker/login-UI settings and the same user-A directory/token resource subsequently succeeded when the user finished sign-in. The original local sign-in error was not a Databricks token or endpoint rejection.
+
+### Phase 3 catalog storage recovery
+
+The approved Apply created warehouse `3db7736e8cb7e84c` and both users, then the first SQL statement failed: `UC_METASTORE_STORAGE_ROOT_URL_NOT_FOUND_WITH_DEFAULT_STORAGE`. No demo catalog/data existed after failure.
+
+The existing workspace external location `dbw_advmcp_demo` is writable and backed by the exact workspace-owned storage account in `rg-advmcp-dbx-managed`. Use its `/adv_mcp_demo` child path explicitly as the catalog `MANAGED LOCATION`, as documented for catalogs without metastore storage. No new Azure storage, metastore change, external-location/credential update, or grant is needed. The wrapper validates storage hostname/account ownership and workspace ID before rendering SQL.
+
+The `-ResumeCatalogCreation` path requires the saved warehouse-created stage, exact warehouse ID/settings/tags, and continued absence of the demo catalog/Genie. It reuses already-created users/warehouse and cannot replay a partial existing catalog. Its GET-only recovery Plan and focused storage/SCIM/permission tests pass. Effective-permissions parsing now reads the documented `privileges[].privilege` objects so inherited finance access cannot be silently missed.
+
+## Phase 3 implementation plan (2026-12-03)
+
+The user confirmed **everything works in Databricks** and requested Phase 3. Record Phase 2 browser/preview availability as user-confirmed, not an assistant-observed toggle.
+
+- Use the confirmed workspace, existing metastore and an isolated local Databricks CLI binary authenticated with the subscription-scoped Azure CLI user. No PAT, shared backend identity, Entra app, APIM, tenant-wide consent or ingress change.
+- Create serverless SQL warehouse `advmcp-demo-sql`, Small, min/max one cluster, auto-stop 10 minutes. Compute/SQL/Genie execution is billable and requires a fresh go after a read-only inventory/change plan.
+- Create only new `adv_mcp_demo` catalog content, with sales/finance/security schemas, 40 stores, 20 brands and exactly 50,000 deterministic sales rows across West/East/Central/South. No overwrite/drop/recreate of pre-existing catalog/data; stop for explicit recovery if a partial catalog already exists.
+- Both real demo UPNs were supplied on 2026-12-03 and saved only in ignored local azd configuration. A is the West/finance analyst, B the East/no-finance analyst. Do not infer privileges from account names; the live plan must check actual active/non-admin status. Do not reuse the operator or grant to placeholders.
+- West user A gets finance SELECT; East user B does not. A mapping-table row filter uses the querying session identity. The setup operator is explicitly mapped to all four regions for verification; there is no generic administrator/shared-identity bypass. Store security metadata separately and do not grant either demo user raw mapping-table access.
+- Use SQL scalar functions returning JSON for `top_brands_by_region(region,n)` and `sales_summary(region)` so the official workspace MCP functions endpoint can expose them. Both explicitly enforce the session identity's allowed region even if function-owner rights differ from session rights.
+- Create Genie "Retail Sales Assistant" through the documented serialized-space API over the sales tables and specified warehouse, without changing unrelated spaces or replacing ACLs. Grant both users only CAN USE on the warehouse and CAN RUN on Genie plus scoped UC permissions.
+- Workspace user provisioning must honor identity federation/account management. Only add the supplied existing Entra demo users through documented Databricks user APIs; stop on permission/policy/account errors rather than grant admins or modify tenant objects.
+- Gate A uses the official Python MCP SDK streamable HTTP client, a separate Azure CLI config directory and interactive user-A sign-in. Verify tenant/account identity before initialize, tools/list and one tools/call on functions and Genie. Probe the originally requested schema route and stop on incompatibility; do not silently swap to function-suffixed URLs or Unity Gateway.
+- Keep tokens in memory, disable request/debug logging, record sanitized endpoint/status/error details, and treat failed initialization/discovery/tool results as failure. No caller assertion/token value is written to chat/files.
+- Run focused local tests and a GET-only live inventory/change plan before fresh deployment go. Full SQL/runtime/security checks and Gate A cannot be called successful until Apply and real user sign-in have occurred.
+
+Phase 3 validation recipe: PowerShell/Databricks GET-only inventory and explicit SQL/API change plan, not ARM what-if. The direct MCP client uses measured official SDK APIs and local protocol fixtures; those fixtures are not real Gate A proof.
+
+- [x] All Phase 3 pre-apply checks pass
+  - [x] PowerShell parse and safety tests (real/distinct principals, initial-create/grant/filter/API boundaries, SQL failure propagation)
+  - [x] Python syntax, dependency consistency and official SDK initialize/list/call/HTTP rejection fixture tests
+  - [x] Current warehouse/catalog/Genie state read independently using subscription-scoped Entra REST GETs only
+  - [x] Real demo UPNs supplied in ignored configuration
+  - [x] Isolated operator Azure CLI login verified for the Databricks CLI
+  - [x] Live `Invoke-Phase3.ps1 -Mode Plan` succeeds and exact user/permission/SQL payloads are reviewed
+  - [x] Node.js, Docker and ARM resource provisioning: not applicable
+
+The missing-CLI failure was resolved with a checksum-verified local CLI `1.30.0`. The initial ARM Python environment could not build a dependency, so the existing x64 Python `3.14.3` now runs an ignored `.azure\gate-a-venv` with wheel-only MCP `1.30.0`, HTTPX `0.29.0` and JSONSchema `4.26.0`. No machine-wide interpreter install, shared Azure logout/default switch, PAT or live data mutation was performed.
+
+References checked before implementation: [warehouse API](https://docs.databricks.com/api/warehouses/v1/warehouse), [SQL statement API](https://docs.databricks.com/api/statement-execution/v1/statement-execution), [Genie serialized-space API](https://docs.databricks.com/api/genie/v1/genie-space), [permission PATCH API](https://docs.databricks.com/api/access-management/v1/permission), [workspace users/identity federation](https://learn.microsoft.com/en-us/azure/databricks/admin/users-groups/users), [row filters](https://learn.microsoft.com/en-us/azure/databricks/data-governance/unity-catalog/filters-and-masks/manually-apply), [session user versus SQL UDF owner](https://learn.microsoft.com/en-us/azure/databricks/sql/language-manual/sql-ref-authorized-user), [legacy UC function MCP route](https://learn.microsoft.com/en-us/azure/databricks/agents/mcp-tools/uc-functions), and [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/).
+
+### Phase 2 endpoint concurrency repair
+
+The initial approved deployment created the workspace/UI endpoint but the concurrently created browser-auth endpoint failed with `ConcurrentUpdateError`. Serialize endpoint creation with `@batchSize(1)`. A repair-only entry point targets the existing exact browser-auth endpoint and DNS group; it cannot reapply workspace/public-access settings, UI endpoint, NSGs or managed-group resources. Preserve the initial-create guard and validate the repair under the existing Phase 2 approval; this changes deployment ordering, not architecture.
+
+- [x] Repair CLI/authentication, both Bicep builds and provider validation
+- [x] Serial endpoint deployment regression and exact auth-only repair scope tests
+- [x] Structured preview: one DNS zone-group create, auth endpoint configuration NoChange, no modifications/deletions or workspace writes
+- [x] PowerShell parsing and unchanged group/endpoint targets
+- [x] No new roles, secret reads, compute or architecture; Node.js/Docker/package checks not applicable
+
+## Phase 2 implementation plan (2026-12-03)
+
+The user confirmed **Bastion is working** and requested the next phase. Phase 1's browser-access gate is recorded as user-confirmed; Edge was not independently observed by the assistant.
+
+- Use an incremental, resource-group-scoped Phase 2 entry point in the same subscription/East US. Never replay Phase 1, provision APIM, create data/warehouses/users, or perform Phase 6 lockdown.
+- Create Premium `dbw-advmcp-demo`, VNet-injected into existing host/container subnets with secure cluster connectivity (`enableNoPublicIp: true`). Use service-created `rg-advmcp-dbx-managed`; do not pre-create or modify its provider-owned resources.
+- Keep `publicNetworkAccess: Enabled` until Phase 6, but use `requiredNsgRules: NoAzureDatabricksRules` now: current guidance requires this for classic compute Private Link even when public workspace ingress is enabled.
+- Create `pe-advmcp-dbx-ui` (`databricks_ui_api`) and `pe-advmcp-dbx-auth` (`browser_authentication`) in existing `snet-dbx-pe`, each with a DNS zone group in existing `privatelink.azuredatabricks.net`. Preserve the one-workspace simplified endpoint placement and both existing DNS links.
+- Add required TCP 3306 to the existing customer-owned `AllowComputePrivateLink` rule, retaining source `10.41.0.0/23`, destination `10.41.2.0/24`, priority 120 and existing 443/6666/8443-8451 ports. Current Private Link guidance lists 3306 too. Update only that rule, never rewrite Databricks-managed NSG rules.
+- Use pinned AVM workspace `0.12.1` (stable workspace API `2024-05-01`, supported by the live provider), private-endpoint `0.12.2` and existing DNS/subnets/NAT by reference. Latest ARM API `2026-01-01` was checked but is not needed to change the tested AVM contract.
+- After deployment, verify endpoint approval and target/DNS/IP agreement, workspace configuration and jumpbox private DNS/HTTPS without logging bodies/tokens. Read the current Unity Catalog metastore assignment as the operator; stop if missing/unauthorized, do not create or assign a metastore automatically.
+- Managed MCP workspace routes still require **Managed MCP Servers** under workspace **username > Previews**. Record this as a separate user/admin verification gate; do not claim readiness from Premium/ARM creation or silently switch to Unity Gateway. No unsupported API toggle or tenant/account change.
+- Run builds, focused guard tests, provider validation and what-if before a fresh deployment go. Incremental storage/managed-resource and two Private Link endpoint/DNS costs apply after deployment; no compute is started in this phase.
+
+Phase 2 recipe: resource-group-scoped Azure CLI + existing pinned AVM/Bicep, using the existing azd environment. No Phase 1 reprovision or implicit later-phase hook.
+
+- [x] All Phase 2 validation checks pass
+  - [x] CLI/authentication and Bicep compilation
+  - [x] Phase 2 scope/workspace/endpoint/NSG and metastore failure tests; all PowerShell parses
+  - [x] Group-scoped provider validation and structured what-if
+  - [x] Policy and role review (no new customer RBAC role grant; service-managed workspace resources/NSG rules are expected)
+  - [x] Node.js, Docker and application packaging: not applicable (infrastructure only)
+
+References verified before generation:
+
+- [Stable workspace API properties](https://learn.microsoft.com/en-us/azure/templates/microsoft.databricks/2024-05-01/workspaces), [pinned AVM source](https://github.com/Azure/bicep-registry-modules/tree/avm/res/databricks/workspace/0.12.1/avm/res/databricks/workspace)
+- [Private Link concepts, shared browser auth and NSG ports](https://learn.microsoft.com/en-us/azure/databricks/security/network/concepts/privatelink-concepts)
+- [Classic Private Link configuration and NoAzureDatabricksRules](https://learn.microsoft.com/en-us/azure/databricks/security/network/classic/private-link-standard)
+- [VNet delegation, managed NSG rules and explicit egress](https://learn.microsoft.com/en-us/azure/databricks/security/network/classic/vnet-inject)
+- [Unity Catalog workspace enablement/admin steps](https://learn.microsoft.com/en-us/azure/databricks/data-governance/unity-catalog/enable-workspaces), [assignment GET API](https://docs.databricks.com/api/uc-metastores/v1/get-current-metastore-assignment)
+- [Managed MCP Servers workspace preview and legacy paths](https://learn.microsoft.com/en-us/azure/databricks/agents/mcp-tools/built-in-mcp-services), [workspace Previews UI](https://learn.microsoft.com/en-us/azure/databricks/admin/workspace-settings/manage-previews)
 
 ### Targeted access repair
 
@@ -150,6 +276,58 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 
 ## 7. Validation Proof
 
+### Phase 3 operator login and live Plan (2026-12-03)
+
+- The retried browser login completed successfully in ignored `.azure\operator-azure`, with the exact demo tenant/subscription selected there and user authentication confirmed. The shared/default CLI tenant/subscription is unchanged; neither analyst is substituted for the setup operator.
+- The first authenticated Plan reached both SCIM user lookups, each returning `totalResults: 0` without a `Resources` property. The script previously accessed that optional property unconditionally. `Get-Phase3UserPlan` now accepts that verified empty shape while explicitly rejecting mismatched counts, unexpected principals, ambiguous responses, inactive users and admins.
+- Focused regression tests cover missing `Resources` for zero matches, an existing active user with omitted groups, malformed one-result responses, mismatched principal and admin rejection. `Test-Phase3Local.ps1`, parsing of the changed scripts and whitespace checks pass.
+- The actual `Invoke-Phase3.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure` now succeeds through Databricks CLI Azure-user auth, workspace/metastore inventory, warehouse/catalog/Genie collision checks and both supplied user lookups. The full plan was saved to ignored `.azure\advmcp\phase3-plan.json` and reviewed without copying UPNs into committed files.
+- Exact saved scope: one new `advmcp-demo-sql` warehouse, Small/serverless, min/max one cluster, 10-minute auto-stop; fourteen SQL statements generating 50,000 sales rows; twelve scoped grants; two workspace user additions; one Retail Sales Assistant Genie space over three sales tables. A maps to West/finance allowed; B maps to East/no finance. Setup operator remains distinct.
+- A subsequent Databricks CLI GET confirms only the existing Serverless Starter Warehouse, still **STOPPED**. No Apply, SQL execution, user/grant mutation, warehouse start, Genie creation or Gate A request occurred.
+- Plan success establishes CLI authentication and current inventory, not live SQL/runtime semantics or user-specific data isolation. Gate A still requires a separate interactive user-A profile and actual initialize/list/call after Apply. Apply requires a fresh post-plan go and incurs serverless charges.
+
+### Phase 3 local preparation and blockers (2026-12-03)
+
+- The user confirmed everything works in Databricks and requested Phase 3. Phase 2's browser/preview gate is accepted as user-reported.
+- The two demo UPNs are absent from ignored azd configuration. The input form could not be answered because the user was unavailable; no identities or grants were invented. Running the real Plan wrapper fails explicitly with `Missing DEMO_USER_A_UPN ... No Phase 3 changes allowed`, before a Databricks mutation.
+- Databricks CLI `1.30.0` local install was checksum verified after a real missing-command failure. Its Azure CLI auth attempted the wrong default user and failed with `AADSTS50020`; even explicit workspace/config isolation did not fix the tenant-selected default. Source/behavior confirmed that CLI Azure auth is not equivalent to our subscription-scoped token GETs. The wrapper now requires the correct user context in an isolated Azure profile and never switches/logout the shared one.
+- An independent explicitly subscription-scoped Entra REST GET succeeded: only the existing **Serverless Starter Warehouse**, Small/serverless, auto-stop 10, state **STOPPED** was returned. Separate GET inventory established `adv_mcp_demo` catalog and Retail Sales Assistant Genie space are absent. No warehouse was started and these independent reads do not constitute a successful CLI-auth live Plan.
+- The SQL file splits into **14** statements. The deterministic generator's region distribution was checked locally: **12,500 each**, total **50,000**. This checks generator math, not executed Databricks row counts or SQL runtime support.
+- `Test-Phase3Local.ps1` passed. It covers distinct real UPN validation, Apply approval, API/initial-create boundaries, no B finance/security/write grants, filter-before-load, explicit session checks in both functions, INLINE results, and HTTP-200/SQL-FAILED rejection. Every PowerShell script parses.
+- The default configured Python was ARM and its cryptography source build failed. Using the already-installed x64 interpreter and ignored Gate A venv resolved the dependency issue with binary wheels. SDK transport/session signatures were inspected before use; no Pylance-specific diagnostic or editor-interpreter claim is inferred.
+- Four Python unittest cases pass using the real official SDK with `httpx.MockTransport`: identity/audience/tenant/expiry rejection, redaction, real initialize/initialized/list/call sequencing, and HTTP 401 evidence without alternative auth or token/user leakage. Python compilation and `pip check` pass. Tests are local fixtures, **not** Databricks handshake or real-user proof.
+- The default Gate A route remains the specification's schema route. The documented suffix is available only through an explicit separately approved flag; no automatic auth/endpoint fallback is implemented.
+- No Phase 3 SQL, catalog, user, grant, Genie, warehouse, metastore, preview, Azure policy or later-phase resource change has been applied. Do not mark the live Plan/Apply/Gate A validated until the actual inputs, isolated sign-in and post-plan go are obtained.
+
+### Phase 2 endpoint repair (2026-12-03)
+
+- Live workspace and UI/API endpoint Succeeded; browser-auth endpoint Failed with the exact concurrent-workspace-update error. All previous group deployments had reached terminal states before repair.
+- Both main/repair Bicep entry points compile without code/type/linter warnings. Focused tests confirm compiled endpoint loop `copy.mode: serial`, `batchSize: 1`, retained endpoint families and auth-only repair module. The repair guard rejects workspace/NSG/UI-endpoint writes and wider/wrong endpoint targets.
+- Shared Azure CLI core helper: **OVERALL: PASS** including group provider validation/what-if. Structured repair preview: **1 Create, 1 NoChange, 39 Ignore, 0 Modify, 0 Delete**. The failed endpoint's configuration is unchanged; retrying its declared resource retries provisioning, then adds its missing DNS zone group.
+- No extra RBAC grants, workspace setting changes, policy exceptions, data, compute or later-phase resource is included. This targeted repair completes the already-approved Phase 2 resources and does not replay the workspace.
+
+### Phase 2 preparation (2026-12-03)
+
+- The user confirmed Bastion works; Phase 1's user access gate is accepted. Same enabled subscription and tenant confirmed; provider `Microsoft.Databricks` Registered with East US and stable API `2024-05-01` supported.
+- Phase 2 Bicep compiles without code/type/linter warnings. All PowerShell scripts parse. Focused Phase 2 tests pass for Premium/SCC/staged public state, endpoint-family/target isolation, exact NSG scope/ports, out-of-group/modify/delete rejection, deployment approval, absent/wrong metastore assignment, scoped Entra-token GET and redacted HTTP denial. Guest DNS rejects public answers before HTTPS. Existing Phase 1 guard tests still pass.
+- Azure CLI shared validation helper reports **OVERALL: PASS** including target authentication, group provider validation and what-if. Its human-readable line counts include nested properties; structured resource counts are authoritative.
+- Structured `phase2-whatif.json`: **5 Create, 1 Modify, 0 Delete, 33 Ignore**. Creates: `dbw-advmcp-demo`, both `pe-advmcp-dbx-ui` / `pe-advmcp-dbx-auth`, and their `databricks` DNS zone groups. Only modification: add `3306` to `AllowComputePrivateLink.properties.destinationPortRanges`. The exact delta was inspected; source, destination, priority and all existing ports remain unchanged.
+- The service-created managed group/storage and managed compute NSG rules are provider consequences not fully expanded by what-if. The designated managed group does not yet exist. No manual write to provider-managed resources is planned.
+- Both existing compute subnets are private, delegated, NSG-associated and NAT-attached. Databricks private DNS A-record set is empty (no conflicting browser-authentication record); both links already exist. East US private endpoints 1/65,536, NICs 4/65,536; need two endpoints/NICs.
+- Effective ARM permissions returned `actions: ["*"]`, `notActions: []`. The same three visible policy assignments were reviewed; selected-scope provider validation reported no policy denial. Policy may still affect service-created resources at runtime.
+- No new customer RBAC role assignment, Key Vault call, secret/token parameter, dependency install, compute start or resource deployment is part of preparation. Phase 2 uses the official pinned workspace AVM rather than an untested latest-API rewrite.
+- Metastore assignment, workspace Managed MCP Servers preview, actual private DNS/HTTPS, browser SSO and later Gate A bearer-token/tool compatibility **cannot be confirmed until the workspace exists**. Verification stops on missing/unauthorized metastore rather than auto-assigning one; preview/browser confirmation remains explicit.
+
+```powershell
+az bicep build --file .\infra\phase2.bicep --outfile .\.azure\phase2-template.json
+pwsh -NoProfile -File .\tests\Test-Phase2Local.ps1 -TemplatePath .\.azure\phase2-template.json
+.\scripts\Invoke-Phase2.ps1
+```
+
+Core helper also ran with `-Scope group -ResourceGroup rg-advmcp-demo -Template .\infra\phase2.bicep -Parameters .\infra\phase2.bicepparam -Subscription <target>`. No application/Node.js/Docker/package build applies to this infrastructure-only scope. A fresh post-what-if deployment go remains required.
+
+The post-what-if approval form could not be answered because the user was unavailable; no approval was inferred and no Phase 2 resource was deployed. The designated managed group still does not exist. The shared Phase 1 network module also compiled successfully after its directly related 3306 rule update. Generated templates are disposable; the ignored `phase2-whatif.json` is retained as validation evidence, not permission to deploy.
+
 ### Targeted access repair validation (2026-12-03 UTC)
 
 - Live checks found the initial VM and Bastion Succeeded, Entra extension Succeeded, and the tools extension Failed on the quoted `azure-cli` JMESPath key. The new roles/guest command were absent.
@@ -242,6 +420,16 @@ The azd preview was run with the same tenant-verified operator ID and a fresh, d
 
 ## Current deployment state
 
+- **Phase 2 infrastructure is deployed and verified.** `dbw-advmcp-demo` is Premium/Succeeded, workspace ID `7405604969099787`, URL `https://adb-7405604969099787.7.azuredatabricks.net/`. SCC/no-public-compute-IP is true, VNet/subnet injection matches, workspace public access remains Enabled and required NSG rules are NoAzureDatabricksRules.
+- Initial concurrent endpoint creation failed only for browser auth. The serialized repair `advmcp-phase2-endpoint-repair` is Succeeded, timestamp `2026-12-03T20:25:32.142706Z`, correlation ID `e1167d9a-5195-419a-a171-55850a773041`. No workspace setting, UI endpoint or NSG was reapplied by repair.
+- Both endpoint connections are Approved/Succeeded. Workspace DNS resolves to **10.41.2.5**; `eastus.pl-auth` / `eastus-c3.pl-auth` resolve to **10.41.2.6** / **10.41.2.7**. Endpoint NIC/zone-group/live A-record agreement and jumpbox private DNS/HTTPS probes passed.
+- The operator's read-only Unity Catalog assignment check succeeded for this workspace: metastore **28edc895-8d9a-4bdc-8e12-c84094199675**. No metastore was created/assigned manually, no new customer workspace RBAC role is present, and no compute was started.
+- Service-created `rg-advmcp-dbx-managed` reports this exact workspace as `managedBy`. Key Vault remains public-access Disabled/RBAC true; no group deployment remains Running.
+- **Phase 2 human/admin gates accepted:** the user confirmed everything works in Databricks and requested Phase 3 on 2026-12-03. Record browser/preview availability as user-confirmed. Actual Entra-user MCP handshake/tool acceptance remains Phase 3 Gate A, not proved by the metastore REST call.
+- Phase 3's isolated operator login and live read-only Plan now pass; both supplied analyst UPNs are saved in ignored configuration and neither is in this workspace yet. The plan was reviewed and no Apply was run. The existing starter warehouse is still stopped; no Phase 3 data, grants, warehouse, compute, APIM, Entra app or Phase 6 lockdown was applied. A fresh go is required before billable Apply.
+
+### Phase 1 foundation (retained)
+
 - **Networking and Key Vault Private Link succeeded; full Phase 1 is not complete.** Approved deployment `advmcp-phase1-network-only` reports Succeeded, timestamp `2026-12-02T23:04:26.814793Z`, correlation ID `cd4a47f7-88f0-4e39-9aac-090d0135fac5`. Wrapper deployment plus verification elapsed **8m 03.55s**.
 - The hub/subnets, APIM NSG DNS correction, both peering directions and Databricks private DNS links are now live. Automated checks passed for private subnets, Databricks delegation, NAT attachments, peering flags, DNS links and Bastion-only RDP NSG access.
 - `pe-advmcp-kv` is Succeeded and Approved, targets the exact existing vault's `vault` group in `snet-dbx-pe`, and uses service-managed NIC `nic-advmcp-kv-pe` at **10.41.2.4**. Its `privatelink.vaultcore.azure.net` A record matches, the DNS zone group is ready, and both registration-disabled VNet links are complete.
@@ -252,9 +440,9 @@ The azd preview was run with the same tenant-verified operator ID and a fresh, d
 - Guest checks confirm `AzureAdJoined: YES`, `DeviceAuthStatus: SUCCESS`, the target tenant, RDP listening, outbound Entra/ARM HTTPS, PowerShell `7.6.10`, Azure CLI `2.94.0`, Python `3.14.3`, Databricks CLI `1.29.0` and Edge `158.0.4370.45`. These are measured guest results, not just ARM readiness.
 - The VM was found deallocated during a later verification attempt and was started for the final successful checks; no auto-shutdown schedule was found in the demo group. Its deallocation cause was not inferred. No group deployment remains Running.
 - The VM-created OS disk's required tags were merged without replacing other tags. The subscription-policy-owned `MDE.Windows` extension is Succeeded; verification excludes only that exact extension from application-tag requirements and leaves its configuration untouched.
-- **Human gate still pending:** open the VM in Azure portal, **Connect > Bastion > Microsoft Entra ID (Preview)**, sign in with the approved demo-tenant operator, and verify desktop/Edge. This is not a VPN, local-password or Key Vault retrieval step. Do not mark Phase 1 complete until recorded. No Databricks workspace, APIM service or Phase 2+ change was deployed.
+- **Phase 1 human access gate accepted:** on 2026-12-03 the user confirmed Bastion is working and requested Phase 2. This is user-reported browser access; Edge was not independently observed. Databricks is now deployed as recorded above; APIM is not.
 - Existing NAT Gateways/public IPs and the newly deployed private endpoint/DNS incur charges. No teardown or unapproved connection path was attempted.
-- The access go, initial deployment, scoped repair and automated verification are complete. Preserve the initial-create guard; do not replay VM creation or reset credentials. The only remaining Phase 1 gate is real browser sign-in/Edge verification. See the [build log](../docs/BUILD_LOG.md) for resource IDs, portal links and sanitized output.
+- Phases 1 and 2 deployment/automated checks and user access acceptance are complete. Preserve their creation guards; do not replay them while preparing content. Phase 3 needs its real inputs, successful CLI Plan and fresh Apply go; Gate A still requires a real user-A sign-in. See the [build log](../docs/BUILD_LOG.md) for resource IDs, portal links and sanitized output.
 
 ## Build and verification sequence
 

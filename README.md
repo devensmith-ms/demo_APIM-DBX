@@ -1,6 +1,123 @@
 # Advantage MCP demo
 
-This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phase 1 infrastructure, Bastion and the private jumpbox are deployed; automated network, guest and Entra checks pass. Only the user's real Bastion browser sign-in and Edge check remain before Phase 1 is complete. Databricks and APIM are not deployed. See the [build log](docs/BUILD_LOG.md).
+This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content and real-user direct MCP Gate A have passed, including a completed Genie query with user A's row filtering. APIM is not deployed. See the [build log](docs/BUILD_LOG.md).
+
+## Phase 3: content, permissions and direct MCP Gate A
+
+[The Phase 3 wrapper](scripts/Invoke-Phase3.ps1) defaults to a GET-only **Plan**. It does not create/start compute in Plan mode. After a successful plan review and fresh go, Apply creates:
+
+- New **advmcp-demo-sql**, serverless **Small**, min/max one cluster, **10-minute** auto-stop. The existing stopped "Serverless Starter Warehouse" is not reused or edited.
+- A new `adv_mcp_demo` catalog with sales/finance/security schemas, 40 stores, 20 brands and exactly **50,000** deterministic sales rows (**12,500 per region**). Its explicit managed location is a validated `/adv_mcp_demo` child of the existing workspace external location; no metastore storage root or new Azure storage is required. [SQL](sql/phase3-retail.sql) is initial-create only: an existing demo catalog/warehouse/space stops the workflow instead of overwriting data or ACLs.
+- A mapping-table row filter installed **when sales_daily is created**, before loading data. User A maps to West, user B to East; the setup operator is explicitly mapped to all four regions for verification. There is no generic administrator or shared-identity bypass. Both SQL JSON-returning functions explicitly check `session_user()` too, because SQL UDF table access uses function-owner privileges.
+- Workspace/SQL entitlements, CAN USE on the warehouse, CAN RUN on Genie, scoped sales grants and finance SELECT for A only. No raw security mapping access, ownership/admin grant or shared service principal. User additions to a federated workspace also add the supplied users to the Databricks account; tenant identity policy still applies.
+- Genie **Retail Sales Assistant**, using the documented serialized-space API over the sales tables. ACLs are patched for these users, never wholesale replaced. Statement failure, partial creation or inherited finance access for B stops the workflow; do not replay Apply as an implicit repair.
+
+### Required inputs and isolated operator sign-in
+
+The two supplied UPNs are now saved in the ignored `advmcp` environment: A is the West analyst with finance access, B is the East analyst without it. Their names do not establish their actual Databricks privileges; the plan checks that they are active non-admin users. Do not use the setup operator as either analyst. For a new environment, supply its real users locally:
+
+```powershell
+azd env set DEMO_USER_A_UPN <west-analyst-upn>
+azd env set DEMO_USER_B_UPN <east-analyst-upn>
+```
+
+The Databricks CLI's `azure-cli` auth consults the current/default Azure CLI user in its selected profile. On this machine that default is not the confirmed demo-user context; a subscription-scoped ARM/REST read succeeding does not fix that CLI context. Do **not** logout/switch the shared default or use a PAT. Sign in as the authorized setup operator in a separate local profile:
+
+```powershell
+$previous = $env:AZURE_CONFIG_DIR
+try {
+    $env:AZURE_CONFIG_DIR = Join-Path $PWD '.azure\operator-azure'
+    az login --tenant 90c138d3-4b61-4f68-8edd-6af0424b2569 --scope '2ff814a6-3304-4ab8-85cb-cd0e6f879c1d/.default' --output none
+    az account set --subscription <confirmed-subscription-id>
+} finally {
+    $env:AZURE_CONFIG_DIR = $previous
+}
+.\scripts\Invoke-Phase3.ps1 -AzureConfigDirectory .\.azure\operator-azure
+# Only after reviewing the generated plan and receiving a fresh Phase 3 go:
+.\scripts\Invoke-Phase3.ps1 -AzureConfigDirectory .\.azure\operator-azure -Mode Apply -Approve
+```
+
+The isolated operator profile is authenticated, and the approved Apply has added both supplied analysts. Live checks confirmed active non-admin users with workspace/SQL entitlements and the intended warehouse, UC and Genie grants; account names were not used to infer privileges. The existing starter warehouse was not reused or edited. The shared/default Azure CLI profile is unchanged. For later runs, refresh sign-in only if required.
+
+The plan is ignored at `.azure\advmcp\phase3-plan.json`. It includes one new Small serverless warehouse, fourteen SQL statements, twelve scoped grant statements, the two analyst users and one Genie space over three sales tables. No ARM what-if is substituted for Databricks data/permission planning. Apply starts billable serverless execution, polls/cancels bounded SQL statements, verifies counts and B's effective finance privileges, and saves non-secret warehouse/Genie IDs and stage in ignored `phase3-state.json`.
+
+**Current state:** `phase3-complete`, warehouse **3db7736e8cb7e84c**, Genie **01f1ef68f3b6170aadf8374f146628ac**. Verified 50,000 sales rows (12,500 each in Central/East/South/West), 40 stores, 20 brands, 20 finance rows, installed row filter, both functions as the operator, both users' scoped grants and Genie CAN RUN. A has effective finance SELECT; B does not. Neither user has effective SELECT on the security mapping table. Live Gate A additionally verified A's MCP acceptance and row-filtered Genie results; B's runtime/negative-access tests are not claimed.
+
+Do not replay Apply against this completed content. The initial storage-root failure was recovered with `-ResumeCatalogCreation`, which reuses the saved warehouse/users only while the catalog and Genie are absent. For that specific failure, run Plan then approved Apply with that switch and the isolated operator profile. A later partial SQL/Genie failure requires explicit surgical recovery, not that switch. Apply now checkpoints `sql-created-genie-pending` before Genie creation. Genie table identifiers must be sorted; the live API enforces this and a local regression test covers it. Serverless execution is billable with ten-minute idle auto-stop.
+
+Local tooling is repository-scoped: official Databricks CLI **1.30.0** at `.azure\tools\databricks.exe`, archive SHA-256 `c0f6611d641d794f5aa542f67f6058b3d77a45b187a63ba7e46100fe4c980938`. It was downloaded after a missing-command failure; PATH and machine-wide installs were not changed. For another machine, download the official Windows amd64 release, verify that digest, and extract to the same ignored directory.
+
+### Gate A: real user A, no token/auth fallback
+
+The [official SDK client](tests/gate_a.py) is pinned to MCP **1.30.0**, using its measured `streamable_http_client` API. It validates user A/tenant/audience/expiry before sending any request, performs initialize, tools/list and one known tools/call for functions and Genie, and returns a failing exit code for HTTP/protocol/tool errors. It records redacted HTTP status/challenge/body evidence, never token-bearing tracebacks. It never authenticates as the operator, obtains a PAT, federates to another token family, or routes through APIM.
+
+Create a separate x64 environment (the existing `C:\Python314\python.exe` is x64; the editor's initial ARM environment could not build a dependency):
+
+```powershell
+& 'C:\Python314\python.exe' -m venv .\.azure\gate-a-venv
+& '.\.azure\gate-a-venv\Scripts\python.exe' -m pip install --only-binary=:all: -r .\tests\requirements-gate-a.txt
+```
+
+After Apply has passed content checks, run the interactive login/test when sign-in is needed:
+
+```powershell
+.\scripts\Invoke-GateA.ps1 -Login
+```
+
+Sign in **as demo user A**, not the operator. This uses `.azure\advmcp\gate-a-user-a`, restores the original CLI profile, and does not require user A to have subscription RBAC. Sanitized results go to ignored `gate-a-result.json`. The user-A sign-in and live MCP calls have now succeeded. For a cached-session rerun, omit `-Login`; the wrapper accepts completed content and records `phase3-complete` only after a successful client exit.
+
+The initial Windows account-broker attempt was interrupted. Retrying browser sign-in with process-scoped `AZURE_CORE_ENABLE_BROKER_ON_WINDOWS=false` and `AZURE_CORE_LOGIN_EXPERIENCE_V2=off` succeeded, using the same isolated profile and Entra user-token resource. Cached token acquisition was then verified with the normal wrapper environment. A local `az login` error is not evidence that Databricks rejected the token. Do not start overlapping login attempts or substitute the operator/PAT.
+
+**Live Gate A passed:** both the original schema-only functions endpoint and Genie accepted the actual user-A Entra token and completed MCP initialize, tools/list and tools/call, using protocol `2025-11-25`. No function suffix, PAT, alternate token family or gateway was used. Functions exposed both expected tools; `sales_summary('West')` returned 12,500 rows and revenue **3,305,949.12**.
+
+Genie's first call returned `PENDING_WAREHOUSE`, which proves query acceptance, not finished SQL. A separate call to its advertised `poll_response` tool reached `COMPLETED` with SQL `SUCCEEDED`. Its query grouped all visible regions without a West predicate and returned **West only**, revenue **3,305,949.12**. The completion evidence is retained in `gate-a-result.json` under `genie_query_completion`. The standard client records MCP tool success; a future pending Genie response still needs polling before claiming query completion.
+
+The default functions probe is the specification's schema route `/api/2.0/mcp/functions/adv_mcp_demo/sales`, which passed in this workspace. Current docs describe a function-name suffix. If the schema route fails on another run, **STOP** and review the exact response; do not silently fall back. Only after separately approving the documented function route may you use `Invoke-GateA.ps1 -UseApprovedFunctionSuffix`. The Gate A prerequisite is satisfied, but Phase 4/5 and APIM still require their own review and go.
+
+Local validation:
+
+```powershell
+.\tests\Test-Phase3Local.ps1
+& '.\.azure\gate-a-venv\Scripts\python.exe' -m unittest discover -s .\tests -p test_gate_a.py -v
+```
+
+These safety/protocol fixture tests are separate from live evidence. Content/operator SQL checks and real-user-A functions/Genie Gate A have passed, including a completed row-filtered Genie query. This does not claim user B's runtime isolation or all later negative-access tests.
+
+## Phase 2: Databricks workspace
+
+**Live workspace:** [dbw-advmcp-demo](https://adb-7405604969099787.7.azuredatabricks.net/). Open it in jumpbox Edge through Bastion; no laptop VPN is needed. Workspace private DNS is `10.41.2.5`; browser-auth records `eastus.pl-auth` and `eastus-c3.pl-auth` resolve to `10.41.2.6` and `10.41.2.7`. The assigned metastore is `28edc895-8d9a-4bdc-8e12-c84094199675`. Public workspace access is still Enabled intentionally.
+
+The [phase-scoped template](infra/phase2.bicep) creates Premium `dbw-advmcp-demo`, injected into the existing spoke host/container subnets with secure cluster connectivity (no compute public IPs), plus `pe-advmcp-dbx-ui` and `pe-advmcp-dbx-auth`. The service creates `rg-advmcp-dbx-managed`; do not pre-create or modify its provider-owned resources.
+
+This phase intentionally keeps **workspace public access Enabled until Phase 6**. `requiredNsgRules` is `NoAzureDatabricksRules` now because the specified endpoint also serves classic back-end Private Link. Both endpoints use existing `snet-dbx-pe` and `privatelink.azuredatabricks.net`; no new transit/authentication workspace is introduced. One regional browser-authentication endpoint per private DNS zone is allowed; the wrapper refuses an existing auth DNS record rather than replacing it.
+
+The only existing-resource update is TCP **3306** added to the customer-owned compute-to-private-endpoint NSG rule. Source/destination remain `10.41.0.0/23` to `10.41.2.0/24`, with ports 443, 3306, 6666 and 8443-8451. Databricks installs its own compute NSG rules through subnet delegation; this template never rewrites those.
+
+Use the existing ignored azd environment; no additional inputs or secrets are needed:
+
+```powershell
+.\scripts\Invoke-Phase2.ps1
+# Only after reviewing what-if and receiving a fresh Phase 2 deployment go:
+.\scripts\Invoke-Phase2.ps1 -Mode Deploy -Approve
+```
+
+The wrapper defaults to what-if and saves ignored `.azure\<environment>\phase2-whatif.json`. It verifies target tags/location, provider registration, subnet NSG/NAT/delegation, DNS links and browser-auth conflicts, then rejects unexpected writes/deletions or wider NSG access. It refuses to replay creation when a workspace or orphaned managed group exists, protecting later public-access lockdown. Use [the verifier](scripts/Test-Phase2.ps1), not the creation wrapper, for subsequent read-only checks. Azure CLI deploys only this entry point in incremental resource-group scope; `azd up` and Phase 1 hooks do not advance phases.
+
+Private endpoints are serialized with `@batchSize(1)` because concurrent endpoint creation can cause a Databricks workspace `ConcurrentUpdateError`. The first deployment hit that conflict; the isolated [browser-auth repair](infra/phase2-endpoint-repair.bicep) completed successfully without reapplying the workspace or UI endpoint. The explicit `-RepairBrowserAuth` wrapper option checks stable existing targets and restricts writes to that auth endpoint/DNS group. Do not replay the full creation template for endpoint repair or later verification.
+
+After deployment, the verifier checks workspace state, private endpoint approval/targets, NIC/DNS record agreement, both VNet links, and private DNS/HTTPS from the existing jumpbox via Azure Run Command. It then uses a subscription-scoped Entra Databricks token to **read** `/api/2.1/unity-catalog/current-metastore-assignment`. A missing assignment, wrong workspace or HTTP error stops verification, with tokens/bodies redacted. An account admin must assign the East US metastore at **Account Console > Catalog > metastore > Workspaces > Assign to workspace**; no automatic assignment or account change is made.
+
+The jumpbox must be running for guest verification. Your laptop needs no VPN; open the workspace UI in jumpbox Edge through Bastion. Endpoint/TLS checks do not prove SSO or MCP tool authentication.
+
+### Phase 2 manual preview gate
+
+As workspace admin, open the workspace, click **username (top bar) > Previews > Managed MCP Servers**, and enable it for the requested `/api/2.0/mcp/...` routes. If absent/unavailable, stop and involve the workspace/account administrator or Databricks contact. Verify Genie availability in the workspace; a Genie space and its warehouse are Phase 3 work. Neither Premium nor Unity Catalog proves this toggle is enabled.
+
+Do **not** substitute Enhanced Unity Gateway or `/ai-gateway/mcp-services/...`. Current docs still require the Managed MCP Servers workspace preview for these legacy routes and document a **function-name suffix** for UC functions. Phase 3 Gate A must test the actual Entra-user MCP handshake/discovery/tool call, including the requested schema-only route, before gateway spend.
+
+Run local checks with `az bicep build --file .\infra\phase2.bicep --outfile .\.azure\phase2-template.json` and `.\tests\Test-Phase2Local.ps1 -TemplatePath .\.azure\phase2-template.json`. No VM, warehouse or cluster is created by Phase 2. Two new private endpoints/DNS processing and provider-managed storage add costs; SQL/Genie/function compute begins only in later approved work.
+
+## Phase 1 access reference
 
 Deployment `advmcp-phase1-network-only` succeeded after the user's go. The approved endpoint `pe-advmcp-kv` is **10.41.2.4**, with matching private DNS. The [vault endpoint](https://kv-advmcp-hkdmtj6s.vault.azure.net/) still has Disabled public access. Access repair `advmcp-phase1-access-repair-only` succeeded; the guest privately read the saved password to initialize its local account, without changing the vault secret or returning its value to this laptop.
 
