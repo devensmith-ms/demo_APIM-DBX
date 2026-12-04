@@ -62,7 +62,7 @@ def validate_identity(token: str, expected_user: str, tenant: str, *, audience: 
     if claims.get("tid") != tenant or claims.get("aud") != audience or claims.get("exp", 0) <= time.time():
         raise ValueError("Wrong tenant/audience or expired Entra token; no MCP request sent.")
     if expected_user.casefold() not in [str(value).casefold() for value in identities]:
-        raise ValueError("The token is not demo user A; no MCP request sent.")
+        raise ValueError("The token is not the expected demo user; no MCP request sent.")
     if not claims.get("oid"):
         raise ValueError("A delegated user oid is required.")
 

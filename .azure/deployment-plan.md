@@ -1,6 +1,37 @@
 # Advantage MCP demo deployment plan
 
-Status: Validated - Phase 6 lockdown-only preview passed; Apply awaiting fresh go and later Bastion proof
+Status: Validated - Phase 7 preparation only; actual sign-ins, scoped content go and live proofs pending
+
+## Phase 7 hybrid-first implementation plan
+
+- The user approved running functional validation before network lockdown. Leave workspace public access Enabled; do not invoke Phase 6 Apply, stop its compute or mark private-only isolation complete.
+- Prepare actual user-A/user-B official-SDK tests through the existing wildcard gateway for functions, Genie and SQL, with region/finance access assertions and explicit negative-auth results.
+- Discover the live SQL MCP tool contract and current Genie async behavior before selecting safe calls. Never substitute SQL REST APIs or another endpoint/token family if the specified MCP route fails.
+- Prepare initial-create-only config-once tests for one new function and one new Genie space, and same-user direct-versus-gateway support-boundary tests from the jumpbox. Preserve all existing data/grants and APIM configuration.
+- Validate code and read-only plans before a fresh go for new Databricks objects/billable execution. User device-code sign-ins and genuine-expired-token evidence remain real gates, not fixture passes or forged-token substitutes.
+
+Implementation decisions:
+
+- The live original `/dbx-mcp/sql` endpoint passes SDK initialize/list and advertises `execute_sql_read_only(query)` plus `poll_sql_result(statement_id)`. Use only that explicitly read-only tool for the end-user matrix, not `execute_sql`, Unity Gateway or SQL REST fallback.
+- Measured real SQL results use `PROTOBUF_ARRAY/data_typed_array/values[].str`; completed Genie uses JSON-array/string-value cells. Both normalize to complete rows, with truncation/chunk/count checks. Real permission denial can be MCP `isError=false` with SQL `FAILED/BAD_REQUEST/42501`; that is detected explicitly, not treated as tool success.
+- A/B device-code flows use the existing demo public client and isolated in-memory MSAL caches. Require distinct expected users/oid values and v2 gateway scope. A must see West/12,500/revenue 3,305,949.12 and finance count20; B East/12,500/revenue3,304,187.14 and an actual permission denial on finance. Both get zero other-region function rows; Genie must complete SQL rather than only accept work.
+- New content plan: exactly one `store_count_by_region()` function, two EXECUTE grants, one "Store Performance" Genie over row-filtered sales_daily only and two CAN_RUN grants. No original data/function/space overwrite or unrelated grant change. Writes are refused unless IMDS confirms the existing jumpbox and all workspace addresses are private `10.41.2.5`.
+- The operator plan records an APIM configuration digest. Guest Apply is nonce-bound to that reviewed digest, compares before/after, checkpoints partial state and publishes only allowlisted object IDs/hashes. After actual A/B calls to both new endpoints, final operator verification must confirm the same APIM digest before config-once is complete.
+- No bearer crosses ARM or script/CLI arguments. Staging copies only eleven allowlisted source/manifest files and public configuration. Operator and support analyst sign in locally using separate guest CLI directories; support compares the same normalized user/request result direct over private DNS and via APIM. Static code is copied into per-user LOCALAPPDATA before setup; no source cache/profile is copied.
+- Negative auth requires actual 401/Bearer for no token, a valid wrong-audience DBX user token and a **genuine signed expired gateway token**. Default full run holds A's token in memory until its real expiry plus ten minutes (two-hour bound); `--defer-expired` is explicitly partial/exit2 and cannot complete the phase. Do not forge an expired JWT, alter policy/token lifetimes or write bearer files to accelerate it.
+- Telemetry uses each real user's digest and exact test time window, queries only aggregate caller/path/status/privacy evidence with a bounded ingestion wait. Final result aggregation requires both users, new-tool proofs, final unchanged-APIM check, private support boundary, all real negatives and telemetry; it never marks deferred Phase 6 complete.
+- Local test runtime is the existing x64 environment with MSAL `1.39.0` added by a pinned manifest; dependency consistency and fifteen focused/legacy fixtures pass. Pylance syntax passes. Its selected editor interpreter still resolves to the older incomplete `.venv` despite an update attempt, so unresolved-import diagnostics remain an editor-environment limitation; no full Pylance type-check pass is claimed or ARM environment package install attempted.
+- A preliminary existing-path `--defer-expired` matrix was started, but user A's device authorization was not completed; it ended `authorization_pending`, with zero users and **passed=false**. No A/B or expiry pass is inferred from that attempt. New function/Genie and VM staging have not run.
+
+- [x] All Phase 7 preparation validation checks pass
+  - [x] Actual SDK contract discovery and safe read-only SQL A baseline/finance/permission shapes
+  - [x] Fifteen Python regressions, PowerShell approval/shape/parser checks and Pylance syntax
+  - [x] Read-only operator plan: no new objects exist, caller-safe initial-create SQL, exact narrow grants/new data sources and live APIM privacy/config digest
+  - [x] Jumpbox code/public-config staging plan and local-auth/no-token-relay gates
+  - [x] Final scope/permission review and preparation proof recorded
+  - [x] Node.js, Docker and Azure infrastructure what-if: not applicable (no new infrastructure)
+- [ ] Fresh go for guest staging/new demo content and billable full test execution
+- [ ] Actual A/B device-code matrix, genuine expiry, private support boundary, config-once and telemetry
 
 ## Phase 6 implementation plan (preparation only)
 
@@ -359,6 +390,8 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 
 ## Role Assignment Verification
 
+- Phase 7 preparation: no Azure/Entra role, app, consent or network change. Proposed Unity Catalog grants are only EXECUTE on the one new function for the two confirmed users, plus CAN_RUN on the one new Genie. No schema/table/finance/security-map grant is broadened. Privileged writes require the recorded setup operator and jumpbox/private DNS; the public client performs only known read-only tests. A/B finance denial is asserted from actual SQL permission state, not inferred from names or any generic failure.
+
 - Phase 6: no new role/identity/consent or authorization entries. Workspace provider authorizations and all writable network/storage/encryption parameters/tags are preserved; the exact live what-if has only the PNA delta. Existing operator rights cover workspace update, tagged demo warehouse stop and existing-VM actions; user A needs only its existing Databricks access for the local guest proof. No laptop bearer is sent to ARM or the VM. Native managed-group resources are not declared.
 
 - Phase 5: only the existing `id-advmcp-apim` UAMI is attached to the new service. No Azure/Entra role assignment, new identity or permission/consent change. Its federated assertion authenticates the gateway application; the Databricks token remains delegated to each caller. Existing App Insights local ingestion supports the referenced logger without a new monitoring role. The exact preview has no changes to identity, Graph, networking, DNS or Key Vault resources.
@@ -372,6 +405,16 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 - Live no-VPN access roles verified: VM identity `f9af654b-781b-4d79-819d-c09b9aea5ba9` has Secrets User only on `jumpbox-admin-password`; the approved operator has Administrator Login at `vm-advmcp-jump`. Neither role grants tenant-wide privileges.
 
 ## 7. Validation Proof
+
+### Phase 7 preparation and hybrid execution gates (2026-12-04)
+
+- Timestamp `2026-12-04T21:56:33.5932605Z`. All **15** Python unit/SDK regressions pass, dependency consistency passes, and PowerShell approval/parser/SQL-scope checks pass. Four new Python files pass Pylance syntax; the selected old editor environment's unresolved imports remain documented, not a claimed full type-check pass.
+- The live SDK discovers original SQL/functions/Genie contracts. A's read-only SQL aggregate matches West/12,500/3,305,949.12; finance count20 works; real denial shape SQLSTATE42501 inside MCP-success envelope is captured and tested.
+- `test_config_once.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure` passes against the current workspace: no matching function/space, exact initial-create/caller-safe source/narrow grants, and live APIM privacy/configuration fingerprint. `Stage-Phase7JumpboxTests.ps1 -Mode Plan` confirms the eleven-file allowlist/public configuration. No write/staging or user-profile/token copy was performed.
+- MSAL `1.39.0` is pinned and installed only in the working x64 environment after a missing-dependency check. Actual device-code method signatures were measured. Legacy direct/gateway identity fixtures still pass after neutralizing the shared expected-user error wording.
+- The initial live read-only A/B device-code test could not proceed: no user-A authorization completed. It returned `authorization_pending`, `passed=false`, users empty. This is a human-authentication gate, not evidence that the actual SQL/MCP path failed or passed for B. A fresh device-code prompt is needed when the user is available.
+- Code requires all actual A/B, finance, async completion, genuine negative tokens, config-once final hash, private support boundary, telemetry and VM-restoration receipts before functional completion. Expiry is genuine/held in memory, not forged; deferral is explicit partial/exit2.
+- No new function/Genie, broad grant, VM start/staging, APIM edit or Phase 6 change. Workspace public access remains Enabled as the user requested. No new Azure infrastructure/package runtime beyond isolated MSAL; existing SQL/Genie/VM usage is billable after execution approval.
 
 ### Phase 6 preserved lockdown validation (2026-12-04)
 

@@ -2,7 +2,73 @@
 
 This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content/direct Gate A and Phase 4 Entra configuration passed. Phase 5 APIM and real user-A OBO/MCP are deployed and verified, including West-only Genie results and sanitized per-user telemetry. Databricks public access remains Enabled until the separately approved Phase 6. See the [build log](docs/BUILD_LOG.md).
 
-## Phase 6: workspace lockdown (prepared; awaiting go)
+## Phase 7 first: functional validation (implemented; execution gates pending)
+
+**Public access stays Enabled. Phase 6 is explicitly deferred**, not complete. These tests can prove functionality/identity preservation in hybrid mode; only later lockdown/public-denial tests prove private-only isolation.
+
+[The real A/B matrix](tests/test_gateway.py) uses the existing demo public client's **device-code flow**, first A then B. It tests original functions/Genie/SQL through APIM, exact visible regions/counts/revenue, zero other-region function rows, top brands and A-finance/B-denial. SQL uses only the discovered `execute_sql_read_only` tool, and Genie/SQL are polled to terminal success. A SQL failure inside MCP `isError=false` is still a failure.
+
+Preparation passed **15 Python fixtures**, PowerShell approval/parser checks, live SQL contract/baseline probes and the read-only [config-once plan](tests/test_config_once.ps1). MSAL `1.39.0` is pinned in [Phase 7 requirements](tests/requirements-phase7.txt) and installed only in the working x64 test environment. Pylance syntax passes; its old selected `.venv` still reports missing packages, so full editor type-check success is not claimed. No new function/Genie or VM staging has run.
+
+The preliminary read-only matrix waited for user-A device authorization, but no sign-in completed; its report is **passed=false**, not an MCP rejection. Run again when both analyst sign-ins can be completed:
+
+```powershell
+# Fast existing-path run: explicit partial result, exit 2, expiry remains unproven.
+& '.\.azure\gate-a-venv\Scripts\python.exe' .\tests\test_gateway.py --defer-expired
+```
+
+### Config-once and private support test preparation
+
+The proposed content is one new caller-safe `store_count_by_region()` function and two exact EXECUTE grants, plus one **Store Performance** Genie using only row-filtered sales_daily and two CAN_RUN grants. Existing data/functions/spaces/grants are never replaced. APIM configurations are fingerprinted before creation, after creation and after actual A/B discovery/calls.
+
+```powershell
+# Read-only planning from this laptop:
+.\tests\test_config_once.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure
+.\scripts\Stage-Phase7JumpboxTests.ps1 -Mode Plan
+# Only after fresh go for this exact content and existing-VM/test runtime:
+.\scripts\Stage-Phase7JumpboxTests.ps1 -Mode Stage -Approve -AzureConfigDirectory .\.azure\operator-azure
+```
+
+Connect through Bastion. Copy the printed `C:\ProgramData\AdvantageMcp\Phase7-<run-id>` package to a new per-user `LOCALAPPDATA\AdvantageMcp\Phase7-<run-id>` folder, change to that folder, then:
+
+```powershell
+python -m venv .\.azure\gate-a-venv
+& '.\.azure\gate-a-venv\Scripts\python.exe' -m pip install --only-binary=:all: -r .\tests\requirements-phase7.txt
+# Setup operator, not A/B: isolated browser login, read-only plan, then approved create.
+.\tests\test_config_once.ps1 -Mode Plan -ConfigPath .\phase7-public-config.json `
+    -AzureConfigDirectory .\.azure\phase7-operator -Login
+.\tests\test_config_once.ps1 -Mode Apply -Approve -ConfigPath .\phase7-public-config.json `
+    -AzureConfigDirectory .\.azure\phase7-operator
+# Analyst A, not the operator: exact private direct/gateway same-user comparison.
+.\tests\test_support_boundary.ps1 -ConfigPath .\phase7-public-config.json `
+    -AzureConfigDirectory .\.azure\phase7-user-a -User A -Login
+```
+
+The write step requires jumpbox IMDS identity and private DNS; there is no laptop/public fallback. The support test checks both audiences belong to the same analyst and compares identical normalized results. No bearer is staged or forwarded through ARM. Guest caches are ordinary isolated local Azure CLI caches; MSAL matrix tokens stay only in process memory.
+
+Back on this laptop:
+
+```powershell
+.\scripts\Stage-Phase7JumpboxTests.ps1 -Mode Collect -AzureConfigDirectory .\.azure\operator-azure
+.\scripts\Stage-Phase7JumpboxTests.ps1 -Mode CollectSupport -AzureConfigDirectory .\.azure\operator-azure
+# Full matrix includes both new tools and all real auth negatives.
+& '.\.azure\gate-a-venv\Scripts\python.exe' .\tests\test_gateway.py --config-once
+```
+
+**Genuine expiry takes time.** The full run retains the original A token only in memory until its actual expiry plus ten minutes; it can wait up to two hours. A forged/edited JWT is not accepted as an expiry test. The functional results are checkpointed before that wait. While it waits, finish the operator/hash and telemetry read-backs after both user results are present:
+
+```powershell
+.\tests\test_config_once.ps1 -Mode Verify -AzureConfigDirectory .\.azure\operator-azure
+.\tests\test_phase7_telemetry.ps1 -AzureConfigDirectory .\.azure\operator-azure
+# Restore VM power after guest work/receipt collection; this deletes no test objects.
+.\scripts\Stage-Phase7JumpboxTests.ps1 -Mode Restore -AzureConfigDirectory .\.azure\operator-azure
+# Only after every actual result, including expiry, has passed:
+.\tests\Test-Phase7Results.ps1
+```
+
+The final checker refuses to mark functional completion without A/B, finance asymmetry, genuine 401/Bearer negatives, both new endpoints, final unchanged APIM, private support proof and per-user telemetry. No token-lifetime policy, additional Entra permission or network setting is changed. Existing VM/SQL/Genie/test execution remains billable; no new recurring Azure resource is proposed.
+
+## Phase 6: workspace lockdown (validated but explicitly deferred)
 
 The [isolated workspace template](infra/phase6.bicep) and [guarded wrapper](scripts/Invoke-Phase6.ps1) passed live provider validation and what-if: **0 Create, 1 Modify, 0 Delete, 40 Ignore**. The sole property delta is `publicNetworkAccess: Enabled -> Disabled`; `requiredNsgRules` remains `NoAzureDatabricksRules`. **No lockdown has been applied.**
 
