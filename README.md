@@ -1,6 +1,41 @@
 # Advantage MCP demo
 
-This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content and real-user direct MCP Gate A have passed, including a completed Genie query with user A's row filtering. APIM is not deployed. See the [build log](docs/BUILD_LOG.md).
+This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content and real-user direct MCP Gate A have passed, including a completed Genie query with user A's row filtering. Phase 4 Entra identities, federation settings and delegated consent are deployed and verified. APIM is not deployed. See the [build log](docs/BUILD_LOG.md).
+
+## Phase 4: Entra identities (deployed and verified)
+
+[Native Graph Bicep](infra/phase4.bicep) and the [guarded wrapper](scripts/Invoke-Phase4.ps1) deployed the approved identities. Exact Graph read-back passed, and ignored `phase4-state.json` is **phase4-complete**.
+
+| Identity | Application/client ID |
+| --- | --- |
+| `advmcp-dbx-mcp-gateway` | `7cf24418-5c51-4056-9484-537cf3d1a01a` |
+| `advmcp-dbx-mcp-client` | `53edffaa-d522-476f-a5bb-0a50fab2f8e6` |
+
+Gateway scope: `api://7cf24418-5c51-4056-9484-537cf3d1a01a/mcp.access`.
+
+Verified two single-tenant app registrations and enterprise applications, one gateway `mcp.access` scope configured for v2 tokens, one federation credential trusting the existing APIM UAMI, and exactly two delegated organizational consent grants:
+
+- Gateway -> Azure Databricks `user_impersonation`.
+- Demo public client -> gateway `mcp.access`.
+
+The gateway preauthorizes only Azure CLI, the demo client and VS Code (`aebc6443-996d-45c2-90f0-388ff96faa56`, confirmed in [Microsoft's MCP guidance](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-mcp-server-vscode)). The demo client supports device code and `http://localhost`. No secret/certificate, application permission, directory-role assignment, new managed identity or APIM service is included.
+
+```powershell
+# Safe verification for the current completed deployment:
+.\scripts\Invoke-Phase4.ps1 -Mode Verify -AzureConfigDirectory .\.azure\operator-azure
+# Initial-create workflow only; do not replay against the existing apps/state:
+.\scripts\Invoke-Phase4.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure
+# Only after reviewing the plan and receiving a fresh Phase 4 go:
+.\scripts\Invoke-Phase4.ps1 -Mode Apply -Approve -AzureConfigDirectory .\.azure\operator-azure
+```
+
+The ignored `phase4-plan.json`, parameters and compiled template are under `.azure\advmcp`. Graph Bicep does not support what-if: the plan uses GET-only inventories and template validation, not a simulated successful directory write. Apply refuses existing app/unique-name/SP collisions or partial saved state instead of adopting or overwriting apps. Successful deployment is followed by exact Graph read-back and saved IDs in `phase4-state.json`; partial deployment requires explicit recovery.
+
+The initial bootstrap succeeded, but configuration validation required a Graph-specific composite FIC resource key (`<application uniqueName>/<credential name>`) even for nested Bicep. The corrected configuration-only module passed Provider validation and deployed successfully as `advmcp-phase4-configuration-repair`, reusing the original app/SP IDs. A transient Graph read-back timeout was resolved by rerunning **Verify only**, not replaying deployment. The final credential's actual name is `advmcp-apim-managed-identity`; its approved trust is unchanged.
+
+Graph uses `api.requestedAccessTokenVersion: 2` for the older manifest's `accessTokenAcceptedVersion` intent. The FIC subject is the UAMI **principal ID**, not its client ID. Its settings do not prove a working OBO exchange; actual managed-identity assertion and per-user OBO tests wait for the separately approved APIM phase. Phase 4 has no new compute charge; existing infrastructure/warehouse costs continue.
+
+Local tests: `.\tests\Test-Phase4Local.ps1 -TemplatePath .\.azure\advmcp\phase4-template.json`.
 
 ## Phase 3: content, permissions and direct MCP Gate A
 

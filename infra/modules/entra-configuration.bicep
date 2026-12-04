@@ -37,7 +37,7 @@ resource gateway 'Microsoft.Graph/applications@v1.0' = {
   }
 
   resource federation 'federatedIdentityCredentials@v1.0' = {
-    name: '${prefix}-apim-managed-identity'
+    name: '${gateway.uniqueName}/${prefix}-apim-managed-identity'
     issuer: '${environment().authentication.loginEndpoint}${tenantId}/v2.0'
     subject: managedIdentityPrincipalId
     audiences: ['api://AzureADTokenExchange']

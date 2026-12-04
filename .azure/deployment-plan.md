@@ -1,6 +1,17 @@
 # Advantage MCP demo deployment plan
 
-Status: Approved - Phase 4 preparation only; validation in progress and Apply awaiting a fresh go
+Status: Validated - Phase 4 deployed and verified; Phase 5/APIM not started
+
+## Phase 4 deployed result
+
+- Gateway app ID `7cf24418-5c51-4056-9484-537cf3d1a01a`, app object ID `aa956727-3d0f-4932-a3c3-cfa3fefe1e72`, SP ID `c0cd4038-a493-4485-8456-58e0c0b291d7`.
+- Demo client app ID `53edffaa-d522-476f-a5bb-0a50fab2f8e6`, app object ID `2121a795-74b9-4fc6-a0da-0644e22750f7`, SP ID `5ac433a6-f810-44de-bd91-e3cdad505763`.
+- Scope `api://7cf24418-5c51-4056-9484-537cf3d1a01a/mcp.access`, scope ID `d0df6b36-70d3-541f-8d25-ced3f625f412`, v2 token configuration. Exact Azure CLI/demo client/VS Code preauthorization and localhost/device-code public client read back successfully.
+- FIC `3a1acfde-7969-4d91-be1a-5fd472bbb7f7`, actual name `advmcp-apim-managed-identity`, trusts only UAMI principal `6d60f6be-623d-44f9-a0c8-4c12721c6bcc`, tenant v2 issuer and `api://AzureADTokenExchange`. No secrets/certificates or application roles.
+- Both exact delegated `AllPrincipals` grants are present: gateway -> Databricks `user_impersonation`, demo client -> gateway `mcp.access`. No directory/Azure role grant or broader scope was added.
+- Initial app bootstrap succeeded; parent `advmcp-phase4` failed in configuration validation because Graph required a composite parent/child FIC resource key. Corrected source/test, verified untouched bootstrap objects, and Provider-validated/deployed **only** configuration as `advmcp-phase4-configuration-repair`. Successful repair correlation `97873ccf-01b5-4054-b484-3644f0d55105`; timestamp `2026-12-04T17:16:56.022704Z`. Initial failed history is retained, not hidden/replayed.
+- A transient Graph connection timeout interrupted post-deployment reads. `Invoke-Phase4.ps1 -Mode Verify` subsequently passed all exact checks without repeating any directory write. No duplicate apps/SPs; ignored state is `phase4-complete`. Focused tests pass and shared/default Azure login remains unchanged.
+- Phase 4 is complete. Actual APIM managed-identity assertion/OBO and gateway tests are **not** claimed; Phase 5 requires its own preparation/validation/go. No APIM service, identity attachment, Databricks/network/Key Vault modification or lockdown was performed.
 
 ## Phase 4 implementation plan
 
@@ -19,12 +30,13 @@ Phase 3 and real-user Gate A passed. The user requested the next phase and then 
 
 Phase 4 recipe: resource-group-scoped Azure CLI orchestration of native Graph Bicep, existing isolated operator credentials, no Node.js/application runtime or Docker.
 
-- [ ] All Phase 4 validation checks pass
+- [x] All Phase 4 validation checks pass
   - [x] GET inventory: tenant/subscription/group/UAMI, absent named apps/SPs, real Gate A and enabled Databricks scope
   - [x] Active supported Entra admin-consent role after user activation
   - [x] Native Graph extension compilation and ARM template validation
-  - [ ] Focused PowerShell approval/authority/Gate A/federation/consent/template-isolation tests and parser checks
-  - [ ] Static role/permission review; exact two delegated grants, no Entra/Azure role assignments
+  - [x] Focused PowerShell approval/authority/Gate A/federation/consent/template-isolation tests and parser checks
+  - [x] Static role/permission review; exact two delegated grants, no Entra/Azure role assignments
+  - [x] Azure Policy/tenant policy review: no Azure data-plane resource change; read current authorization policy
   - [x] Node.js, Docker, app packaging and ARM what-if: not applicable to Graph-only identity configuration
 
 References: [Graph Bicep resource types](https://learn.microsoft.com/en-us/graph/templates/bicep/reference/overview), [unsupported what-if](https://learn.microsoft.com/en-us/graph/templates/bicep/limitations), [UAMI federation](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-config-app-trust-managed-identity), [delegated grants](https://learn.microsoft.com/en-us/graph/api/oauth2permissiongrant-post), [admin consent roles](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/grant-admin-consent), [VS Code client ID](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-mcp-server-vscode).
@@ -268,6 +280,8 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 
 ## Role Assignment Verification
 
+- Phase 4: verified the compiled Graph modules contain only the two app registrations, their service principals, the gateway's FIC and the two exact delegated consent grants. No Azure/Entra role assignment, application permission, secret or certificate is created. The UAMI is a federated credential, not a Databricks data principal; Unity Catalog continues to use the delegated user. Consent uses service-principal object IDs, not application/client IDs.
+
 - Status: Verified in code.
 - The operator receives Key Vault Secrets User only at the demo vault, for retrieving the jumpbox password. The verified operator has subscription control-plane permissions including role assignment and vault/secret resource writes.
 - `id-advmcp-apim` is unused until later phases and intentionally receives no Key Vault or data-plane role. Its future federation is not an Azure RBAC grant.
@@ -275,6 +289,19 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 - Live no-VPN access roles verified: VM identity `f9af654b-781b-4d79-819d-c09b9aea5ba9` has Secrets User only on `jumpbox-admin-password`; the approved operator has Administrator Login at `vm-advmcp-jump`. Neither role grants tenant-wide privileges.
 
 ## 7. Validation Proof
+
+### Phase 4 Graph preparation (2026-12-04)
+
+- Timestamp: `2026-12-04T16:44:24.4755998Z`. `az bicep build --file .\infra\phase4.bicep --outfile .\.azure\advmcp\phase4-template.json --only-show-errors` passed using Bicep `0.46.1` and pinned native Graph extension `v1.0:1.0.0`, without code/type/linter warnings.
+- `.\scripts\Invoke-Phase4.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure` passed twice after the user's role activation. Each invocation performed GET-only Graph/ARM inventory, compilation and `az deployment group validate --validation-level Template`. Result **ReadyForApproval**, no blockers; ignored exact plan/parameters/template saved for review. Template validation is not a Graph permission/write simulation.
+- The fresh directory-role response contains Global Administrator, so the supported consent-role check passes. The earlier Global Reader/Fabric/Purview-only response did not authorize Apply. Default-user app creation is allowed. No agent role assignment/PIM activation, added Graph permission to Azure CLI or alternate deployment identity was used.
+- Both app display names, both immutable unique names and matching enterprise-app names are absent. Existing Databricks SP `631465fc-1257-498d-936a-66cb3378ccc4` exposes enabled `user_impersonation` scope ID `739272be-e143-11e8-9f32-f2801f1b9fd1`. Existing APIM UAMI principal/client IDs and exact tagged group/tenant match.
+- `.\tests\Test-Phase4Local.ps1 -TemplatePath .\.azure\advmcp\phase4-template.json` passed: fresh approval, read-only Graph paths, pagination rejection, real Gate A, active-role rejection/acceptance, exact FIC principal/audience, v2/delegated-only app permissions, scoped consent and compiled-resource isolation. Every new PowerShell file parses.
+- Static role review passed. The templates add no directory/Azure roles and no application permission; only the two specified delegated `AllPrincipals` grants. Graph API v1.0 resource/schema and Microsoft managed-identity federation/VS Code client documentation were checked before implementation.
+- Azure policy assignment inventory at the target RG including inherited scopes returned zero visible assignments. Existing Key Vault policy behavior is not inferred away or changed. The tenant app-creation policy was read; no network/storage/data-plane Azure resource is created or modified.
+- Graph Bicep explicitly does **not** support ARM what-if. The Graph-only recipe substitutes the explicit GET-only inventory/compiled change plan and Template-level validation rather than running the generic ARM helper's unsupported what-if step or treating an empty preview as approval evidence.
+- Node.js runtime, Docker and application packaging are not applicable: only Bicep/PowerShell identity configuration is involved.
+- No Phase 4 deployment state exists, no app/SP/FIC/consent has been created, and the shared/default Azure CLI tenant/subscription remains unchanged. Actual directory writes/read-back and APIM MI assertion/OBO runtime remain untested. Await a fresh **go** for Phase 4 only.
 
 ### Phase 3 operator login and live Plan (2026-12-03)
 

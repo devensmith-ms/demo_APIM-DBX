@@ -76,7 +76,7 @@ function Get-Phase4DatabricksScope {
 }
 
 function Assert-Phase4Application {
-    param([Parameter(Mandatory)]$Application,[ValidateSet('gateway','client')][string]$Kind,[Parameter(Mandatory)]$State)
+    param([Parameter(Mandatory)]$Application,[ValidateSet('gateway','client')][string]$Kind,[Parameter(Mandatory)]$State,[switch]$Bootstrap)
     $app=$Application
     $expectedId=if($Kind -eq 'gateway'){$State.gatewayAppId}else{$State.clientAppId}
     $objectId=if($Kind -eq 'gateway'){$State.gatewayObjectId}else{$State.clientObjectId}
@@ -97,11 +97,15 @@ function Assert-Phase4Application {
     if($Kind -eq 'gateway') {
         $scopes=@($app.api.oauth2PermissionScopes)
         if($app.isFallbackPublicClient -eq $true -or @($app.publicClient.redirectUris).Count -or
-            @($app.identifierUris).Count -ne 1 -or $app.identifierUris[0] -ne "api://$expectedId" -or
             $app.api.requestedAccessTokenVersion -ne 2 -or $scopes.Count -ne 1 -or
             $scopes[0].id -ne $State.mcpScopeId -or $scopes[0].value -ne 'mcp.access' -or
             !$scopes[0].isEnabled -or $scopes[0].type -ne 'Admin') { throw 'Gateway v2 API/scope configuration differs from the approved design.' }
         $clients=@($app.api.preAuthorizedApplications)
+        if($Bootstrap) {
+            if(@($app.identifierUris).Count -or $clients.Count) { throw 'Bootstrap gateway already has configuration; stop for explicit partial-configuration recovery.' }
+            return
+        }
+        if(@($app.identifierUris).Count -ne 1 -or $app.identifierUris[0] -ne "api://$expectedId") { throw 'Gateway identifier URI differs from the approved app ID.' }
         $expected=@('04b07795-8ddb-461a-bbee-02f9e1bf7b46',$State.clientAppId,$State.vscodeAppId)
         if($clients.Count -ne 3 -or @(Compare-Object $expected @($clients.appId)).Count) { throw 'Gateway must preauthorize only the three approved clients.' }
         foreach($client in $clients) {
@@ -131,13 +135,13 @@ function Assert-Phase4Consent {
 }
 
 function Test-Phase4Configuration {
-    param([Parameter(Mandatory)]$State)
+    param([Parameter(Mandatory)]$State,[switch]$Bootstrap)
     if($State.tenantId -ne $env:AZURE_TENANT_ID -or $State.subscriptionId -ne $env:AZURE_SUBSCRIPTION_ID) { throw 'Saved Phase 4 targets differ from the current context.' }
     foreach($kind in @('gateway','client')) {
         $objectId=if($kind -eq 'gateway'){$State.gatewayObjectId}else{$State.clientObjectId}
         $principalId=if($kind -eq 'gateway'){$State.gatewayPrincipalId}else{$State.clientPrincipalId}
         $app=Get-Phase4Graph -Path "applications/$objectId" -Query @{'$select'='id,appId,displayName,uniqueName,signInAudience,tags,passwordCredentials,keyCredentials,appRoles,web,spa,publicClient,requiredResourceAccess,api,identifierUris,isFallbackPublicClient'}
-        Assert-Phase4Application -Application $app -Kind $kind -State $State
+        Assert-Phase4Application -Application $app -Kind $kind -State $State -Bootstrap:$Bootstrap
         $owners=Get-Phase4Graph -Path "applications/$objectId/owners"
         if($State.operatorObjectId -notin @($owners.value | ForEach-Object id)) { throw "Expected $kind application owner is missing." }
         $principal=Get-Phase4Graph -Path "servicePrincipals/$principalId"
@@ -147,11 +151,20 @@ function Test-Phase4Configuration {
             throw "Unexpected $kind service principal."
         }
         $grants=Get-Phase4Graph -Path 'oauth2PermissionGrants' -Query @{'$filter'="clientId eq '$principalId'"}
+        if($Bootstrap) {
+            if(@($grants.value).Count) { throw 'Bootstrap principal already has delegated grants; stop for explicit recovery.' }
+            continue
+        }
         if(@($grants.value).Count -ne 1) { throw "Expected exactly one $kind delegated admin grant." }
         if($kind -eq 'gateway') { Assert-Phase4Consent $grants.value[0] $principalId $State.databricksPrincipalId 'user_impersonation' }
         else { Assert-Phase4Consent $grants.value[0] $principalId $State.gatewayPrincipalId 'mcp.access' }
     }
     $credentials=Get-Phase4Graph -Path "applications/$($State.gatewayObjectId)/federatedIdentityCredentials"
+    if($Bootstrap) {
+        if(@($credentials.value).Count) { throw 'Bootstrap gateway already has federation credentials; stop for explicit recovery.' }
+        Write-Host 'Saved bootstrap app/principal identities, permissions, ownership and absence of configuration verified.'
+        return
+    }
     if(@($credentials.value).Count -ne 1) { throw 'Expected exactly one gateway federation credential.' }
     Assert-Phase4Federation $credentials.value[0] $State
     Write-Host 'Phase 4 Graph read-back passed: two apps/principals, v2 scope, exact preauthorization/federation, public client and two scoped admin grants; no app secrets.'

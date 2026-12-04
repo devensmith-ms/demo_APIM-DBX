@@ -551,3 +551,59 @@ No Phase 3 warehouse, data, user/grant, Genie, Azure resource, ingress, preview 
 - Cached token acquisition also works under the normal wrapper environment; no repeat login was needed. Independently confirmed the shared/default Azure CLI tenant/subscription is unchanged.
 - Validation passed: focused Phase 3 safety tests, all **four** official-SDK fixture tests and the completion wrapper's PowerShell parser check. No PAT, alternate token family, function-name suffix, Unity Gateway, shared backend identity or APIM was used.
 - **Phase 3 and Gate A are complete.** This does not claim user B's runtime/negative-access tests. Phase 4 Entra registrations, Phase 5 APIM and Phase 6 public-access lockdown have not started; wait for the next phase's explicit go.
+
+### Phase 4 prepared and validated; deployment awaiting go
+
+- The user requested **Continue** after Phase 3, authorizing the next phase's preparation/validation, not bypassing its fresh deployment-go gate.
+- Initial GET-only inventory found the setup operator's previous Global Reader/Fabric/Purview roles but no supported admin-consent role. No apps were created. After the user stated **"my setup account now has the active application-admin role"**, a fresh Graph check found a supported active role (**Global Administrator**) and the consent prerequisite passed. The agent did not activate PIM, assign roles or change consent policy.
+- Implemented native Graph Bicep `v1.0:1.0.0` modules: first bootstrap the two apps/enterprise applications, then configure the gateway's app-ID URI/preauthorization, exact UAMI FIC and two delegated `AllPrincipals` grants. Separating these avoids gateway/client dependency cycles. No fallback to a secret or alternate identity.
+- Existing APIM UAMI: principal ID **6d60f6be-623d-44f9-a0c8-4c12721c6bcc**, client ID **c353b3ef-84c8-4471-9129-85e76eb8fef6**. Federation uses the principal ID as subject, the demo tenant v2 issuer and `api://AzureADTokenExchange`. The identity is not attached to any new compute resource.
+- Existing AzureDatabricks principal **631465fc-1257-498d-936a-66cb3378ccc4**, enabled delegated `user_impersonation` scope **739272be-e143-11e8-9f32-f2801f1b9fd1**, verified live. Gateway receives only that delegated API permission; the public client receives only gateway `mcp.access`. Both have single-tenant audience; gateway access tokens use Graph `api.requestedAccessTokenVersion: 2`.
+- Confirmed current VS Code client ID **aebc6443-996d-45c2-90f0-388ff96faa56** in Microsoft's published MCP authentication guidance. Preauthorization covers only that ID, Azure CLI and the new demo client. No extra Microsoft first-party service principals are provisioned.
+- At **2026-12-04T16:44:24.4755998Z**, warning-free compilation, all focused Phase 4 tests and parser checks passed. The live `Invoke-Phase4.ps1 -Mode Plan` passed twice with **ReadyForApproval** after role activation, including Graph/ARM GET inventories and ARM Template-level validation. Both app display names/unique names and matching enterprise applications remain absent.
+- Microsoft documents Graph Bicep what-if as unsupported. The exact ignored JSON change plan, parameters and compiled template are used instead; no empty ARM preview or template-only validation is represented as proof of directory writes or a successful OBO exchange.
+- Policy/role review: zero visible inherited Azure policy assignments at the RG; tenant app creation allowed; no Azure/Entra role assignments or application permissions in the generated templates. Key Vault policy behavior is unchanged. No Node.js, Docker or application runtime is involved.
+- New wrapper defaults to Plan, requires explicit isolated operator context/Gate A/consent authority, gates Apply on a fresh `-Approve`, saves partial deployment state, and verifies apps, scopes, preauthorization, FIC, absence of secrets and both exact consent grants through Graph reads. It will not adopt existing app names or blindly replay a partial deployment.
+- **Not deployed:** no Phase 4 app, enterprise application, FIC or organizational consent grant; no new APIM/Entra role/network/Databricks/Key Vault change. Shared/default Azure CLI context was independently confirmed unchanged. Await fresh Phase 4 go; actual MI assertion/OBO runtime remains Phase 5 work.
+- The azure-validate workflow completed through `UpdateStatus`; plan status is **Validated**. The fresh Phase 4 approval form listed the exact app/FIC/delegated organizational grants and exclusions, but the user was unavailable to answer. No deployment approval was inferred; Apply remains blocked on that go.
+
+### Phase 4 deployment go
+
+- The user subsequently replied **go**, approving the validated Phase 4-only directory scope and its two organizational delegated consent grants.
+- Confirmed the completed validation workflow, populated validation proof and ready plan with no blockers or existing Phase 4 deployment state. Reusing the previously confirmed demo subscription/tenant, East US group and isolated operator profile; no shared-default switch, new environment, role assignment or later-phase resource is included.
+- Starting guarded Apply, which refreshes scope, collisions, active authority and template validation before the native Graph Bicep deployment, then verifies exact directory settings.
+
+### Phase 4 federation resource-key repair
+
+- Initial deployment `advmcp-phase4` failed in nested configuration validation, correlation ID `328f49df-f956-4a70-8794-ab0969ec63b7`. Bootstrap `advmcp-phase4-apps` succeeded and created the two exact apps/enterprise applications; no configuration deployment was created.
+- The runtime rejected the nested Graph FIC `name`: **"must be a string of the form '{parent}/{child}'"**. The pinned Graph extension requires the parent application's `uniqueName` in that resource key even when declared inside its parent Bicep resource. The [official Graph Bicep sample](https://github.com/microsoftgraph/msgraph-bicep-types/blob/main/quickstart-templates/create-fic-for-github-actions/main.bicep) confirms the composite-name syntax.
+- Fixed only the FIC resource key to `${gateway.uniqueName}/${prefix}-apim-managed-identity`; the actual credential's child name, principal/issuer/audience and approved trust are unchanged. Added a compiled-shape regression and strict read-only bootstrap verification that rejects preexisting configuration, credentials or grants.
+- Independently read the successful bootstrap outputs and verified exact app/client/SP IDs, tagged ownership, single-tenant/public-client/v2 scope/delegated-permission settings, and absence of FIC/consent/configuration. Saved those non-secret IDs in ignored recovery state. No app, principal or grant was duplicated.
+- Corrected full-template compilation, focused tests and PowerShell parsing pass. The configuration module alone also passed **Provider-level** validation using the saved exact IDs, stronger than the initial root Template-level validation. The ignored repair plan/parameters/template target only gateway configuration, the FIC and two approved consent grants; no app-bootstrap replay or new identity.
+- Proceeding with this surgical configuration-only repair under the existing Phase 4 go, without broadening the delegated scopes or changing any other phase.
+
+### Phase 4 deployed and verified
+
+Bootstrap `advmcp-phase4-apps` succeeded. After correcting the Graph-only composite resource key, deployment **advmcp-phase4-configuration-repair** reports **Succeeded**, timestamp **2026-12-04T17:16:56.022704Z**, correlation **97873ccf-01b5-4054-b484-3644f0d55105**.
+
+[Successful configuration deployment](https://portal.azure.com/#resource/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/deployments/advmcp-phase4-configuration-repair/overview)
+
+| Object | Verified ID |
+| --- | --- |
+| Gateway application/client ID | `7cf24418-5c51-4056-9484-537cf3d1a01a` |
+| Gateway app object ID | `aa956727-3d0f-4932-a3c3-cfa3fefe1e72` |
+| Gateway enterprise application/SP | `c0cd4038-a493-4485-8456-58e0c0b291d7` |
+| Demo application/client ID | `53edffaa-d522-476f-a5bb-0a50fab2f8e6` |
+| Demo app object ID | `2121a795-74b9-4fc6-a0da-0644e22750f7` |
+| Demo enterprise application/SP | `5ac433a6-f810-44de-bd91-e3cdad505763` |
+| `mcp.access` scope ID | `d0df6b36-70d3-541f-8d25-ced3f625f412` |
+| Gateway FIC | `3a1acfde-7969-4d91-be1a-5fd472bbb7f7` |
+
+- Gateway scope is **api://7cf24418-5c51-4056-9484-537cf3d1a01a/mcp.access**. Verified single-tenant audience, v2 token configuration, only the one enabled admin scope, and only the three approved preauthorized client IDs.
+- Demo client is single-tenant/public with only `http://localhost`, no implicit grants and only delegated gateway `mcp.access`.
+- Actual FIC name is **advmcp-apim-managed-identity**, issuer **https://login.microsoftonline.com/90c138d3-4b61-4f68-8edd-6af0424b2569/v2.0**, subject **6d60f6be-623d-44f9-a0c8-4c12721c6bcc**, and sole audience **api://AzureADTokenExchange**. The parent/child composite name is a Graph deployment resource key, not an expansion of the credential trust.
+- Independently read the exact two organizational delegated grants: gateway SP -> AzureDatabricks SP `631465fc-1257-498d-936a-66cb3378ccc4`, scope **user_impersonation**; demo client SP -> gateway SP, scope **mcp.access**. Both are `AllPrincipals`, with no extra scopes.
+- Live verification confirmed expected app ownership/demo tags, enabled same-tenant service principals, no secrets/certificates/app roles, exactly one named app/SP per kind, and no duplicates from recovery.
+- The repair itself succeeded on the first configuration-only deployment. Post-deployment verification then encountered a transient CLI `ConnectTimeout` to Graph while reading the gateway SP; runtime state was safely left at `deployed-verification-pending`. Rerunning **Verify only** passed all Graph checks and persisted **phase4-complete**. No second deployment or directory write was used to address that network timeout.
+- Corrected full-template build, focused Phase 4 tests and changed PowerShell parser checks pass, including the composite-name and untouched-bootstrap regressions. Independently confirmed the shared/default Azure CLI tenant/subscription is unchanged.
+- **Phase 4 complete.** The original failed parent deployment remains historical; the successful bootstrap/repair and current Graph state are the completion evidence. No APIM, managed-identity attachment, Key Vault, Databricks, network/policy or lockdown change was made. Runtime managed-identity assertion/OBO is not yet tested and belongs to the separately approved Phase 5.

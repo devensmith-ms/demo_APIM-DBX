@@ -45,6 +45,7 @@ try {
     $statePath="$directory\phase4-state.json"
     if($Mode -eq 'Verify') {
         $state=Get-Content -Raw $statePath | ConvertFrom-Json
+        if($state.stage -notin @('deployed-verification-pending','phase4-complete')) { throw 'Phase 4 deployment is partial. Inspect the saved deployment before explicit recovery; do not replay Apply or assume app IDs exist.' }
         if($state.managedIdentityPrincipalId -ne $identity.principalId) { throw 'The saved federation identity changed.' }
         Test-Phase4Configuration $state
         $state.stage='phase4-complete'

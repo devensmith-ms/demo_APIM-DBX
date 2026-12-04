@@ -59,6 +59,11 @@ try {
     $app.api.requestedAccessTokenVersion=2
     $app.api.preAuthorizedApplications[0].delegatedPermissionIds+= 'another-scope'
     Assert-Throws { Assert-Phase4Application $app 'gateway' $state } 'unexpected delegated'
+    $app.api.preAuthorizedApplications=@()
+    $app.identifierUris=@()
+    Assert-Phase4Application $app 'gateway' $state -Bootstrap
+    $app.identifierUris=@('api://unexpected-app')
+    Assert-Throws { Assert-Phase4Application $app 'gateway' $state -Bootstrap } 'already has configuration'
 } finally { $env:OWNER_TAG=$oldOwner }
 $gateState=[pscustomobject]@{stage='phase3-complete';genieSpaceId='test-space'}
 $gate=[pscustomobject]@{
@@ -87,6 +92,7 @@ if($TemplatePath) {
         $apps.client.properties.requiredResourceAccess[0].resourceAccess[0].type -ne 'Scope') { throw 'Only delegated API permissions are allowed.' }
     if($config.'gateway::federation'.properties.subject -ne "[parameters('managedIdentityPrincipalId')]" -or
         $config.'gateway::federation'.properties.audiences[0] -ne 'api://AzureADTokenExchange') { throw 'Federation must bind to the UAMI principal, not its client ID.' }
+    if($config.'gateway::federation'.properties.name -notmatch '/') { throw 'Graph federation resource keys require a parent/child name even for nested Bicep resources.' }
     if($config.databricksConsent.properties.scope -ne 'user_impersonation' -or $config.gatewayConsent.properties.scope -ne 'mcp.access' -or
         $config.databricksConsent.properties.clientId -ne "[parameters('gatewayPrincipalId')]" -or
         $config.gatewayConsent.properties.resourceId -ne "[parameters('gatewayPrincipalId')]") { throw 'Admin consent must use service-principal object IDs and exactly the two approved scopes.' }
