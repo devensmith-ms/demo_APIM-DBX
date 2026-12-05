@@ -38,5 +38,11 @@ function Invoke-Phase7Login {
         $env:AZURE_CORE_LOGIN_EXPERIENCE_V2='off'
         & az login --tenant $Tenant --scope '2ff814a6-3304-4ab8-85cb-cd0e6f879c1d/.default' --allow-no-subscriptions --output none
         if($LASTEXITCODE) {throw 'Isolated sign-in failed; no alternate identity/token flow.'}
-    } finally {foreach($key in $keys) {[Environment]::SetEnvironmentVariable($key,$saved[$key])}}
+    } finally {
+        foreach($key in $keys) {
+            if($null -eq $saved[$key]) {
+                if(Test-Path -LiteralPath "Env:\$key") {Remove-Item -LiteralPath "Env:\$key"}
+            } else {[Environment]::SetEnvironmentVariable($key,$saved[$key])}
+        }
+    }
 }

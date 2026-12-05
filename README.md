@@ -2,24 +2,28 @@
 
 This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content/direct Gate A and Phase 4 Entra configuration passed. Phase 5 APIM and real user-A OBO/MCP are deployed and verified, including West-only Genie results and sanitized per-user telemetry. Databricks public access remains Enabled until the separately approved Phase 6. See the [build log](docs/BUILD_LOG.md).
 
-## Phase 7 first: functional validation (implemented; execution gates pending)
+## Phase 7 first: all non-expiry checks passed; expiry deferred
 
 **Public access stays Enabled. Phase 6 is explicitly deferred**, not complete. These tests can prove functionality/identity preservation in hybrid mode; only later lockdown/public-denial tests prove private-only isolation.
 
 [The real A/B matrix](tests/test_gateway.py) uses the existing demo public client's **device-code flow**, first A then B. It tests original functions/Genie/SQL through APIM, exact visible regions/counts/revenue, zero other-region function rows, top brands and A-finance/B-denial. SQL uses only the discovered `execute_sql_read_only` tool, and Genie/SQL are polled to terminal success. A SQL failure inside MCP `isError=false` is still a failure.
 
-Preparation passed **15 Python fixtures**, PowerShell approval/parser checks, live SQL contract/baseline probes and the read-only [config-once plan](tests/test_config_once.ps1). MSAL `1.39.0` is pinned in [Phase 7 requirements](tests/requirements-phase7.txt) and installed only in the working x64 test environment. Pylance syntax passes; its old selected `.venv` still reports missing packages, so full editor type-check success is not claimed. No new function/Genie or VM staging has run.
+Preparation passed **15 Python fixtures**, PowerShell approval/parser checks, live SQL contract/baseline probes and the read-only [config-once plan](tests/test_config_once.ps1). MSAL `1.39.0` is pinned in [Phase 7 requirements](tests/requirements-phase7.txt) and installed only in the working x64 test environment. Pylance syntax passes; its old selected `.venv` still reports missing packages, so full editor type-check success is not claimed. The approved guest-local creation, private support comparison and both users' new-tool tests have now passed.
 
-The preliminary read-only matrix waited for user-A device authorization, but no sign-in completed; its report is **passed=false**, not an MCP rejection. Run again when both analyst sign-ins can be completed:
+The final actual functions, completed Genie SQL and read-only SQL tests passed for both users: **A sees West/12,500 and finance count20; B sees East/12,500 and an actual finance permission denial**. Other-region function results are empty. The new store-count function and **Store Performance** Genie both return **10 West stores for A and 10 East stores for B**. Actual new-tool discovery/calls and final unchanged-APIM verification mark config-once complete.
+
+The same user-A call direct over private DNS and via APIM returned identical West/12,500/revenue3,305,949.12 results. No-token and valid wrong-audience-token requests return 401/Bearer. Fresh telemetry contains **22 A traces and 23 B traces**, all with status and covering functions, SQL and both Genie routes, with no token/body-like context. Current service/API diagnostics capture no bodies or headers. The VM's original power state was already running; it remains running, with recorded restoration and actual-state verification.
+
+**Expiry testing is explicitly deferred by the user.** Its waiting process was stopped, and the saved check is deferred/not passed; overall/full-phase success is not claimed. To rerun the existing-path checks without restarting that wait:
 
 ```powershell
 # Fast existing-path run: explicit partial result, exit 2, expiry remains unproven.
 & '.\.azure\gate-a-venv\Scripts\python.exe' .\tests\test_gateway.py --defer-expired
 ```
 
-### Config-once and private support test preparation
+### Config-once and private support tests (verified)
 
-The proposed content is one new caller-safe `store_count_by_region()` function and two exact EXECUTE grants, plus one **Store Performance** Genie using only row-filtered sales_daily and two CAN_RUN grants. Existing data/functions/spaces/grants are never replaced. APIM configurations are fingerprinted before creation, after creation and after actual A/B discovery/calls.
+The verified content is one new caller-safe `store_count_by_region()` function and two exact EXECUTE grants, plus one **Store Performance** Genie using only row-filtered sales_daily and two CAN_RUN grants. Existing data/functions/spaces/grants were not replaced. APIM configuration fingerprints match before creation, after creation and after actual A/B discovery/calls. The commands below document the workflow; do not replay initial-create steps against the completed run.
 
 ```powershell
 # Read-only planning from this laptop:
@@ -30,6 +34,8 @@ The proposed content is one new caller-safe `store_count_by_region()` function a
 ```
 
 Connect through Bastion. Copy the printed `C:\ProgramData\AdvantageMcp\Phase7-<run-id>` package to a new per-user `LOCALAPPDATA\AdvantageMcp\Phase7-<run-id>` folder, change to that folder, then:
+
+Use **PowerShell 7** inside the jumpbox. For an already-staged run, do not regenerate the host plan or restage: the package and receipts are bound to its existing nonce/APIM hash. Guest Plan uses the staged public configuration and preserves that binding.
 
 ```powershell
 python -m venv .\.azure\gate-a-venv
@@ -51,22 +57,39 @@ Back on this laptop:
 ```powershell
 .\scripts\Stage-Phase7JumpboxTests.ps1 -Mode Collect -AzureConfigDirectory .\.azure\operator-azure
 .\scripts\Stage-Phase7JumpboxTests.ps1 -Mode CollectSupport -AzureConfigDirectory .\.azure\operator-azure
-# Full matrix includes both new tools and all real auth negatives.
-& '.\.azure\gate-a-venv\Scripts\python.exe' .\tests\test_gateway.py --config-once
+# Include both new tools; preserve the user's expiry deferral (expected partial exit 2).
+& '.\.azure\gate-a-venv\Scripts\python.exe' .\tests\test_gateway.py --config-once --defer-expired
 ```
 
-**Genuine expiry takes time.** The full run retains the original A token only in memory until its actual expiry plus ten minutes; it can wait up to two hours. A forged/edited JWT is not accepted as an expiry test. The functional results are checkpointed before that wait. While it waits, finish the operator/hash and telemetry read-backs after both user results are present:
+**Do not restart expiry testing unless the user requests it.** A later full run without `--defer-expired` retains the original A token only in memory until its actual expiry plus ten minutes, for up to two hours; a forged/edited JWT is not accepted. With expiry deferred, still finish these operator/hash and telemetry read-backs after both new-tool user results are present:
 
 ```powershell
 .\tests\test_config_once.ps1 -Mode Verify -AzureConfigDirectory .\.azure\operator-azure
 .\tests\test_phase7_telemetry.ps1 -AzureConfigDirectory .\.azure\operator-azure
-# Restore VM power after guest work/receipt collection; this deletes no test objects.
+# Restore the recorded VM power state; an originally running VM stays running.
 .\scripts\Stage-Phase7JumpboxTests.ps1 -Mode Restore -AzureConfigDirectory .\.azure\operator-azure
-# Only after every actual result, including expiry, has passed:
+# Do not run while expiry is deferred; every required actual result must pass first.
 .\tests\Test-Phase7Results.ps1
 ```
 
 The final checker refuses to mark functional completion without A/B, finance asymmetry, genuine 401/Bearer negatives, both new endpoints, final unchanged APIM, private support proof and per-user telemetry. No token-lifetime policy, additional Entra permission or network setting is changed. Existing VM/SQL/Genie/test execution remains billable; no new recurring Azure resource is proposed.
+
+### Recovering an older guest shell's Azure CLI boolean error
+
+The [login helper](scripts/Phase7.Common.ps1) now removes originally unset environment variables when restoring the caller's environment. Passing a saved null through the .NET string setter on PowerShell 7.6 instead left empty values; Azure CLI rejects an empty broker/login boolean with `Not a boolean` during token retrieval. Regression tests cover unset and preexisting values on both login success and failure.
+
+After updating an affected helper, clear only the leftover empty process overrides in the existing guest PowerShell session, then retry **Plan** with the same staged public configuration:
+
+```powershell
+foreach($name in @('AZURE_CONFIG_DIR','AZURE_CORE_ENABLE_BROKER_ON_WINDOWS','AZURE_CORE_LOGIN_EXPERIENCE_V2')) {
+    if((Test-Path -LiteralPath "Env:\$name") -and [Environment]::GetEnvironmentVariable($name) -ceq '') {
+        Remove-Item -LiteralPath "Env:\$name"
+    }
+}
+.\tests\test_config_once.ps1 -Mode Plan -ConfigPath .\phase7-public-config.json -AzureConfigDirectory .\.azure\phase7-operator
+```
+
+This leaves valid settings and normal isolated authentication caches intact. Do not delete operation state, regenerate the host plan nonce or blindly replay Apply. If Plan succeeds and no partial creation state exists, resume the approved Apply/support steps above.
 
 ## Phase 6: workspace lockdown (validated but explicitly deferred)
 
@@ -123,7 +146,7 @@ Configuration read-back confirms classic Developer/External, the existing UAMI/s
 
 Azure also provisioned its default `echo` sample API. It was not modified/deleted; `dbx-mcp` is the sole Databricks MCP API and still covers every managed endpoint with the same three wildcard operations.
 
-Observed telemetry includes **12** completed traces in the checked window: all match user A and contain path/status, with no token/body-like context. Both service/API diagnostics independently have zero captured body bytes and headers. This is bounded test evidence, not a claim about every future log. Full user-B, SQL and negative-access tests remain Phase 7.
+Observed Phase 5 telemetry includes **12** completed traces in its checked window: all match user A and contain path/status, with no token/body-like context. Both service/API diagnostics independently have zero captured body bytes and headers. This is bounded test evidence, not a claim about every future log. Later user-B, SQL, config-once and non-expiry negative checks passed in Phase 7 above; genuine expiry remains deferred.
 
 ```powershell
 # Current completed deployment: Verify needs the existing jumpbox running.
