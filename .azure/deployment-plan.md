@@ -1,6 +1,6 @@
 # Advantage MCP demo deployment plan
 
-Status: Deployed - Phase 8 discovery and delegated runtime verified; native VS Code sign-in blocked by Entra resource/scope compatibility
+Status: Deployed - Phase 8 Local fallback user-confirmed; native OAuth compatibility limitation retained, Phase 6 and expiry deferred
 
 ## Phase 8 client experiences plan
 
@@ -21,10 +21,12 @@ Status: Deployed - Phase 8 discovery and delegated runtime verified; native VS C
 - [x] Complete Azure validation before any live gateway update
 - [x] Approved live update and actual public-discovery/protected-configuration checks
 - [x] Actual post-update delegated SDK functions and completed Genie SQL regression
+- [x] User-confirmed Local fallback functions and Genie tests; raw client result payloads not independently captured
 - [ ] Native VS Code/Inspector client proof (observed AADSTS9010010 compatibility blocker; no silent fallback)
 
 ### Phase 8 live outcome (2026-12-07)
 
+- Final approved-fallback acceptance: user replied **this was successful** after the Local functions sales-summary/store-count instructions at `2026-12-07T12:52:34.317-08:00`, then **complete** after the Genie visible-sales/completed-SQL instructions at `2026-12-07T12:53:42.443-08:00`. Recorded as **user-confirmed**, not independently captured raw tool-result proof. Current state is **phase8-fallback-user-confirmed**; native OAuth and Inspector OAuth are not marked passed. No cloud changes or Phase6/expiry restart.
 - User **go** approved the exact reviewed update. Deployment `advmcp-phase8` **Succeeded**, correlation `08384f06-d76d-4859-98b2-cb5a98305644`, timestamp `2026-12-07T18:08:16.435255Z`. Created only metadata API/root+wildcard GET/policy/zero-capture diagnostic and changed only original MCP discovery/challenge values. No service/backend/OBO/Entra/network deployment.
 - The first verifier caught POST metadata returning502: the metadata on-error policy incorrectly wrapped APIM's built-in `configuration/OperationNotFound`. Official error-handling docs confirmed its reason. Repaired only that mapping to404, retaining502 for genuine errors. An ETag-conditional single-policy PUT verified exact previous source and unchanged protected digest before writing and exact new read-back afterward; no resource-create replay or state deletion.
 - Final `Invoke-Phase8.ps1 -Mode Verify` passes: all six root/path/dynamic metadata resources have exact URL/tenant/scope; no-token/malformed-token MCP requests return401 with exact discovery/scope; unrelated path and POST metadata return404; Entra OIDC issuer matches. Protected digest stays `84880b0fd14193b556538bddfb61e8273c34e8acdf244852975c5f2ec9ef2e45`; repaired source hash is `ae4148f29a7dec6177852694eed70db1665d1857d72ca59d59fa052e2101e138`.
@@ -40,6 +42,7 @@ Status: Deployed - Phase 8 discovery and delegated runtime verified; native VS C
 - Actual UI inspection confirmed the SDK-session server picker excludes input-based definitions as documented. Opened a separate **New Chat Editor**, selected its **Local** harness, then used the functions **Start** CodeLens. The editor displayed the intended masked gateway-token prompt. No current SDK session, global setting, credential storage, app grant or backend authentication was changed by UI automation.
 - The user must paste/confirm the clipboard token in the masked prompt and perform actual Local tool calls. The handoff form was unavailable; no input-storage approval, token paste, server-startup or tool-call success is inferred. Native OAuth remains blocked, public access stays Enabled, Phase6/expiry stay deferred.
 - Subsequent actual editor logs confirm LocalProcess connections: Retail Genie **Running/discovered2 tools at11:50:37.500 Pacific**, functions **Running/discovered3 tools at11:52:13.483 Pacific** after one restart of the earlier native-error attempt. No bearer was read from UI/clipboard or put in source/logs. Discovery is now proven; expected data results in the Local chat remain pending. A request to send the exact bounded test prompt was unavailable, so no message was sent on the user's behalf. Safe receipt is ignored `phase8-editor-result.json`, stage **editor-connected-tool-calls-pending**, no full-phase success.
+- At the next handoff the user reported no exposed session tools. Actual VS Code inspection identifies both failed **Regional sales results** and **Retail sales results** as **Copilot sessions**, distinct from the separate center-editor **Local** Chat tab. In the Local tab's Configure Tools both Databricks servers are present and checked. Closed the picker without applying global changes and left Local selected. This is a chat-harness mismatch, not evidence of gateway denial or missing tool discovery. The bounded-message approval was unavailable; no message/data call was sent, no credential refresh attempted and actual data proof remains pending.
 
 Research: [MCP 2025-11-25 authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), [RFC9728 section 3.3](https://www.rfc-editor.org/rfc/rfc9728.html#section-3.3), [VS Code configuration/forwarding](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), [Microsoft Entra/VS Code MCP](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-mcp-server-vscode), [Inspector authentication/configuration](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/authorization), [Entra localhost matching](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url). Stable APIM schemas `2024-05-01` were checked through the Bicep schema tools.
 

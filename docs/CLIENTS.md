@@ -2,6 +2,8 @@
 
 The approved Phase 8 gateway update is deployed and public discovery checks pass. **Native VS Code sign-in is currently blocked by AADSTS9010010**, described below; metadata success is not a real client sign-in pass. Databricks public access remains Enabled; Phase 6 and genuine-expiry testing stay deferred.
 
+**Approved fallback accepted:** the user confirmed successful functions testing in the Local chat at **12:52 PM Pacific on December 7**, then confirmed the Genie test complete at **12:53 PM**. These are user-confirmed results; raw Local-chat tool outputs were not independently captured. This acceptance does not verify native OAuth, SDK forwarding or Inspector OAuth.
+
 ## Current native sign-in blocker
 
 Observed in VS Code on December 7, 2026:
@@ -99,7 +101,15 @@ After the helper reports that it copied the token:
 4. Start `advmcpRetailGenie`; the same input is shared by the two servers. Inspect each intended server's output to confirm discovery, then perform the endpoint checks above in the Local chat.
 5. If Local sessions are unavailable in another VS Code build, report that client limitation; do not claim tool-call success from startup or switch this SDK session to a credential-bearing configuration.
 
-Observed editor-managed connection evidence on December 7: Retail Genie discovered **2 tools at 11:50:37 Pacific**; functions discovered **3 tools at 11:52:13 Pacific** after restarting its earlier failed connection. Both show Running. Completed data/tool-call proof in the Local chat is still pending; these observations do not fix native OAuth or enable SDK forwarding.
+Observed editor-managed connection evidence on December 7: Retail Genie discovered **2 tools at 11:50:37 Pacific**; functions discovered **3 tools at 11:52:13 Pacific** after restarting its earlier failed connection. Both showed Running. The user subsequently confirmed the functions and Genie Local-chat tests succeeded; the actual result payloads were not independently captured. These observations and user confirmations do not fix native OAuth or enable SDK forwarding.
+
+#### If chat says the servers are not exposed
+
+Check the harness of the conversation that received the prompt, not just the running server status. The failed **Regional sales results** and **Retail sales results** test conversations were identified in VS Code as **Copilot sessions**. The separate center-editor **Chat** tab was **Local**. In that Local tab's **Configure Tools**, both `advmcpFunctions` and `advmcpRetailGenie` were present and already checked; no tool-enablement or global settings change was needed.
+
+Select the center-editor **Chat** tab and verify **Local** beneath its own input. Enter the test there, not in this SDK conversation's right-hand chat pane or a new Copilot session. Before sending, open that input's **Configure Tools** and search `advmcp`; both entries should be checked. If they are absent, stop and recheck the selected harness rather than changing gateway authentication.
+
+This distinction explains unavailable tools; it is not itself a completed tool call. If the correct Local connection instead returns 401, the short-lived token may need renewal through the helper and the masked input. Do not retry native OAuth or copy a token into chat.
 
 For user A, a focused Local-chat test prompt is:
 
