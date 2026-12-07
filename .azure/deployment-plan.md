@@ -1,6 +1,18 @@
 # Advantage MCP demo deployment plan
 
-Status: Deployed - Phase 8 Local fallback user-confirmed; native OAuth compatibility limitation retained, Phase 6 and expiry deferred
+Status: Phase 9 handoff created and validated without lifecycle mutations; Phase 8 Local fallback user-confirmed, Phase 6 and expiry deferred
+
+## Phase 9 create-only handoff
+
+- Consolidated [requirements/validation matrix](../docs/VALIDATION.md) reconciles103 uniquely identified requirements/check rows against the actual saved evidence:83PASS,1FAIL,9DEFERRED,4UNTESTED,1UNSUPPORTED,5N/A. These overlap and mix evidence types; not a claim of103 live tests or overall completion. No deployment/retest/lifecycle action was needed to compile it.
+- Created `docs\DEMO.md`: fifteen-minute walkthrough organized by all three requirements, fresh-terminal/pre-warm commands, real A/B/finance expectations, Local-versus-SDK instructions, configure-once historical hash boundary and slide-ready Microsoft/Databricks support ownership.
+- Created `docs\ARCHITECTURE.md`: Mermaid as-built hub/spoke, private endpoints/DNS, public APIM, metadata-only API, MI/FIC OBO, Bastion/jumpbox, private vault, telemetry and provider-owned managed-resource boundary. Explicitly labels workspace PNA Enabled and serverless compute separately from delegated workspace subnets.
+- Created `scripts\stop-costs.ps1`, `scripts\teardown.ps1` and their shared `Phase9.Common.ps1`. Both default to read-only Plan; exact existing group/subscription/tenant/owner/IDs are verified using isolated local credentials. No root azd provisioning, token relay, blanket shutdown, purge, shared-principal or direct managed-group action.
+- Cost Apply requires Approve/ShouldProcess, validates the one tagged serverless warehouse, waits for STOPPED, then deallocates/verifies the one VM. Separate Warehouse/Jumpbox targets support guest-then-laptop execution after a future lockdown. Teardown Apply additionally requires typed confirmation, displays full inventory, checkpoints deletion, verifies group absence then each exact app; partial state blocks blind replay.
+- Local mock-only scenarios verify default Plan and WhatIf cause no lifecycle writes; unapproved Apply, wrong context/VM/app/warehouse and wrong confirmation fail closed; approved mock actions target only the specified objects and verify results. Tests cover caller-environment restoration including unset values under WhatIf and rejection of an inherited Databricks token.
+- Real **read-only** plans pass for both scripts. At inventory time, the warehouse was already observed **STOPPED** and the jumpbox **PowerState/deallocated**; no stop/deallocate action was invoked. Both exact tagged apps and demo resources still exist. This phase did not change power, compute, public access, identities or service configuration.
+- All new script parses, relative links and PowerShell examples in the two deliverable docs pass validation. Mermaid structure is authored/reviewed; no external renderer received repository content. No shutdown/deletion runtime success is claimed: only mocked mutation paths were executed.
+- Original completion limitations remain explicit: Phase6 public-only-denial/private/browser proof and genuine-expiry gate deferred; native VSCode/Inspector OAuth unresolved. Phase9 creation does not mark those passed.
 
 ## Phase 8 client experiences plan
 

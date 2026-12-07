@@ -2,6 +2,22 @@
 
 This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content/direct Gate A and Phase 4 Entra configuration passed. Phase 5 APIM and real user-A OBO/MCP are deployed and verified, including West-only Genie results and sanitized per-user telemetry. Databricks public access remains Enabled until the separately approved Phase 6. See the [build log](docs/BUILD_LOG.md).
 
+See the [requirements and validation matrix](docs/VALIDATION.md) for all recorded passes, the native OAuth failure, deferred lockdown/expiry checks, untested capabilities and user-confirmed versus independently captured proof. It is an evidence snapshot, not a declaration that the original private-only/all-tests definition of done is complete.
+
+## Phase 9: demo handoff and lifecycle scripts
+
+Start with the [15-minute demo runbook](docs/DEMO.md) and [deployed Mermaid architecture](docs/ARCHITECTURE.md). They distinguish verified SDK proof and user-confirmed Local client results from the deferred private-only/expiry gates, and include the support-ownership boundary.
+
+[Stop-costs](scripts/stop-costs.ps1) and [teardown](scripts/teardown.ps1) are **created, not executed**. Both default to read-only `Plan`, pin the existing demo context/IDs/tags and require an isolated operator profile. Apply needs explicit `-Mode Apply -Approve` and ShouldProcess confirmation; teardown additionally requires an exact typed deletion phrase and checkpoints partial state. It deletes only the demo group and two app registrations, never directly purges or edits the managed group/shared principals. Cost-stop affects only the demo warehouse and jumpbox, not APIM/Bastion/network/storage charges. Future private-only operation supports separate `Warehouse`/`Jumpbox` targets.
+
+```powershell
+# These defaults only inventory/plan; they do not stop or delete anything.
+.\scripts\stop-costs.ps1 -AzureConfigDirectory .\.azure\operator-azure
+.\scripts\teardown.ps1 -AzureConfigDirectory .\.azure\operator-azure
+# Mock-only guards; no real cloud mutations:
+.\tests\Test-Phase9Local.ps1
+```
+
 ## Phase 8: Local fallback user-confirmed; native sign-in blocked
 
 [VS Code configuration](.vscode/mcp.json), [prompted-token example](.vscode/mcp.bearer.example.json) and [client/Inspector instructions](docs/CLIENTS.md) are available. The approved isolated [Phase 8 template](infra/phase8.bicep) deployed five metadata-only resources and one guarded MCP-policy change. Public RFC9728 metadata, exact endpoint-specific 401 challenges, preserved OBO/cache/backend/streaming and actual user-A SDK functions/completed Genie SQL all pass. A targeted metadata-policy repair preserves unmatched-operation 404 responses instead of incorrectly mapping them to 502; genuine policy errors remain 502.
