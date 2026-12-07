@@ -1,6 +1,60 @@
 # Advantage MCP demo deployment plan
 
-Status: Validated - Phase 7 preparation; all approved non-expiry execution checks verified; genuine expiry deferred, Phase 6 not applied
+Status: Deployed - Phase 8 discovery and delegated runtime verified; native VS Code sign-in blocked by Entra resource/scope compatibility
+
+## Phase 8 client experiences plan
+
+- User requested Phase 8 before Phase 6. Keep Databricks public access Enabled and expiry testing deferred.
+- Recipe: **AZCLI**, resource-group-scoped standalone `infra\phase8.bicep` with the existing isolated operator profile. Never use root `azd up` or replay `infra\main.bicep` for this subset.
+- Create the requested `.vscode/mcp.json` with URL-only native OAuth connections for existing functions and Retail Sales Assistant Genie. Current VS Code 1.149 can forward these editor-managed definitions to Copilot; its SDK harness does not directly read this file. Do not add a competing workspace-root/native configuration or modify global settings.
+- Provide a separate prompted-bearer example and clipboard-only token helper using the existing delegated public client. Password inputs are editor/Local-only and cannot be forwarded to the SDK harness. Never silently substitute credentials, persist tokens in source/custom files, print them or place them in process arguments.
+- Preferred native Entra sign-in is supported by official VS Code/Microsoft guidance. Live GETs confirm v2 gateway scope and all three existing preauthorized clients, including VS Code. No app, grant, redirect, identity, network or backend change is planned.
+- Serve RFC9728 metadata with an exact per-endpoint resource identifier: `/.well-known/oauth-protected-resource/dbx-mcp/<path>`, plus the required root document. One **metadata-only HTTP API** at `.well-known` uses root and wildcard GET operations, a static-response policy and zero-capture API diagnostics. This is not a per-MCP registration or another MCP forwarding API.
+- The standalone Phase 8 template may create only those five metadata resources and modify only the existing MCP API policy. Its permitted policy delta is one public discovery-URI variable and the four 401 Bearer challenges. Preserve all authentication, caller assertions, OBO/cache, forwarding/streaming, diagnostics and original wildcard operations. Do not replay the Phase 5 service template.
+- Inspector package metadata is `2.17.0`; installed Node `26.13.0` satisfies its `>=26.12.1` requirement. Document its current CLI OAuth/static-client flow with a root localhost callback matching the already-registered `http://localhost` URI. Its web callback `/oauth/callback` is not currently registered; do not silently add redirects. Use memory-only Inspector secret storage and no credential headers in files/CLI arguments.
+- Add focused policy-scope/configuration/discovery regressions and GET-only live preflight. Run the required Azure validation workflow, show an exact five-Create/one-Modify preview, and obtain a fresh go before Apply. Actual native client sign-in remains a separate verification gate, not inferred from metadata deployment.
+- The requested phase authorizes preparation against the existing approved architecture. The supplemental scope form was unavailable; no form answer or live-update approval is inferred. No optional Copilot Studio, rate-limit or claude.ai work is included.
+
+- [x] Inspect existing contracts and current official client/authentication documentation
+- [x] Finalize Phase 8 preparation scope from the explicit phase request; live change remains gated
+- [x] Implement client configuration, Inspector instructions and focused regressions
+- [x] Complete Azure validation before any live gateway update
+- [x] Approved live update and actual public-discovery/protected-configuration checks
+- [x] Actual post-update delegated SDK functions and completed Genie SQL regression
+- [ ] Native VS Code/Inspector client proof (observed AADSTS9010010 compatibility blocker; no silent fallback)
+
+### Phase 8 live outcome (2026-12-07)
+
+- User **go** approved the exact reviewed update. Deployment `advmcp-phase8` **Succeeded**, correlation `08384f06-d76d-4859-98b2-cb5a98305644`, timestamp `2026-12-07T18:08:16.435255Z`. Created only metadata API/root+wildcard GET/policy/zero-capture diagnostic and changed only original MCP discovery/challenge values. No service/backend/OBO/Entra/network deployment.
+- The first verifier caught POST metadata returning502: the metadata on-error policy incorrectly wrapped APIM's built-in `configuration/OperationNotFound`. Official error-handling docs confirmed its reason. Repaired only that mapping to404, retaining502 for genuine errors. An ETag-conditional single-policy PUT verified exact previous source and unchanged protected digest before writing and exact new read-back afterward; no resource-create replay or state deletion.
+- Final `Invoke-Phase8.ps1 -Mode Verify` passes: all six root/path/dynamic metadata resources have exact URL/tenant/scope; no-token/malformed-token MCP requests return401 with exact discovery/scope; unrelated path and POST metadata return404; Entra OIDC issuer matches. Protected digest stays `84880b0fd14193b556538bddfb61e8273c34e8acdf244852975c5f2ec9ef2e45`; repaired source hash is `ae4148f29a7dec6177852694eed70db1665d1857d72ca59d59fa052e2101e138`.
+- Actual delegated user-A SDK runtime at `2026-12-07T18:42:18.485142Z--18:42:51.760063Z` passes functions and completed Genie SQL, both West/12,500/revenue3,305,949.12; other-region function rows zero/top brands3. Gateway audience/user/scope verified, no route/identity fallback. Evidence is ignored `phase8-runtime-result.json`. This is not native VS Code proof.
+- The actual VS Code notification reports `invalid_target/AADSTS9010010` at `2026-12-07T18:29:32Z`, correlation `1f9edd08-e767-42bd-a72c-5977451b682d`, trace `99b695fb-1d22-4067-a5d8-1787d4670902`: MCP endpoint URL resource conflicts with `api://<gatewayApp>/mcp.access`. Open VS Code issue #321249 matches exactly. Metadata resource remains RFC9728-correct; no app aliases, scope/validator relaxation, OAuth proxy or credential fallback introduced. User reported inability to log in; the choice of editor-only fallback versus native redesign was unavailable, so no choice was fabricated.
+- Phase 8 state remains **configuration-verified-client-proof-pending**. Native client login/tool use and Inspector OAuth are not complete; Inspector may hit the same RFC8707/Entra mismatch. Public access Enabled, Phase6/expiry deferred, historical Phase7 proof preserved. Existing APIM UAMI live role query at the service returns no role assignments, as expected for MI/FIC federation without new RBAC; runtime OBO independently passes.
+
+### Phase 8 explicit editor fallback continuation (2026-12-07)
+
+- User selected **okay lets do the fastest route** after the editor/Local-only prompted-token option was explained. The active `.vscode/mcp.json` now matches the masked-input bearer example; the former native configuration is preserved as inactive `.vscode/mcp.oauth.example.json`. No literal credential, environment token file, native OAuth redesign or new cloud deployment.
+- Updated the focused configuration guard to require the exact masked-input active configuration and preserve the original URL-only example. PowerShell policy/configuration/template guards and all five Python discovery/secret-transport regressions pass.
+- The first `--copy-token --user A` device-code flow returned the wrong principal and was explicitly rejected before clipboard/MCP access. A fresh exact-user-A device flow succeeded; validated delegated gateway token reached Windows `clip.exe` only through stdin. No token was printed, stored in source/custom token files, or passed as a process argument.
+- Actual UI inspection confirmed the SDK-session server picker excludes input-based definitions as documented. Opened a separate **New Chat Editor**, selected its **Local** harness, then used the functions **Start** CodeLens. The editor displayed the intended masked gateway-token prompt. No current SDK session, global setting, credential storage, app grant or backend authentication was changed by UI automation.
+- The user must paste/confirm the clipboard token in the masked prompt and perform actual Local tool calls. The handoff form was unavailable; no input-storage approval, token paste, server-startup or tool-call success is inferred. Native OAuth remains blocked, public access stays Enabled, Phase6/expiry stay deferred.
+- Subsequent actual editor logs confirm LocalProcess connections: Retail Genie **Running/discovered2 tools at11:50:37.500 Pacific**, functions **Running/discovered3 tools at11:52:13.483 Pacific** after one restart of the earlier native-error attempt. No bearer was read from UI/clipboard or put in source/logs. Discovery is now proven; expected data results in the Local chat remain pending. A request to send the exact bounded test prompt was unavailable, so no message was sent on the user's behalf. Safe receipt is ignored `phase8-editor-result.json`, stage **editor-connected-tool-calls-pending**, no full-phase success.
+
+Research: [MCP 2025-11-25 authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), [RFC9728 section 3.3](https://www.rfc-editor.org/rfc/rfc9728.html#section-3.3), [VS Code configuration/forwarding](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), [Microsoft Entra/VS Code MCP](https://learn.microsoft.com/en-us/azure/app-service/configure-authentication-mcp-server-vscode), [Inspector authentication/configuration](https://modelcontextprotocol.io/docs/2026-07-28/tools/inspector/authorization), [Entra localhost matching](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url). Stable APIM schemas `2024-05-01` were checked through the Bicep schema tools.
+
+- [x] All Phase 8 preparation validation checks pass
+  - [x] AZCLI recipe core helper: CLI/auth/build/provider validation/what-if against phase8.bicep only
+  - [x] Docker build: not applicable (no containerized component)
+  - [x] Azure Policy assignment inventory reviewed; provider validation reports no denial for this exact change
+  - [x] Existing subscription/tenant, preauthorization, native redirect and public-access context verified read-only
+  - [x] Bicep compilation and provider validation
+  - [x] Exact what-if: 5 Create, 1 Modify, 0 Delete, 41 Ignore; only discovery resources and protected policy delta
+  - [x] Header-only/core-preservation, scope/approval, client-config, export-format and template regressions
+  - [x] Python discovery/credential-transport regressions and Pylance syntax
+  - [x] Existing Phase 5 policy/streaming/privacy guards remain passing
+  - [x] Static role/scope review: no new IAM/Graph/identity/network/service writes or data-plane permissions
+  - [x] Azure Node.js app/Docker/new infrastructure quota checks: not applicable; local Inspector runtime satisfies package engine
 
 ## Phase 7 hybrid-first implementation plan
 
@@ -426,6 +480,19 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 - Live no-VPN access roles verified: VM identity `f9af654b-781b-4d79-819d-c09b9aea5ba9` has Secrets User only on `jumpbox-admin-password`; the approved operator has Administrator Login at `vm-advmcp-jump`. Neither role grants tenant-wide privileges.
 
 ## 7. Validation Proof
+
+### Phase 8 client/discovery preparation (2026-12-07)
+
+- Live Plan completed at `2026-12-07T17:07:00.0055747Z` using only the isolated existing operator profile. Subscription `82c65f50-9b41-45fe-b9f5-7539278c0f28`, tenant `90c138d3-4b61-4f68-8edd-6af0424b2569`, existing East US group. GETs confirm v2 gateway scope, all three original preauthorized clients, native public-client `http://localhost` redirect and workspace public access Enabled. No Entra write.
+- `az bicep build --file .\infra\phase8.bicep --outfile .\.azure\advmcp\phase8-template.json --only-show-errors` passes. `Test-Phase8Local.ps1 -TemplatePath ...` and affected `Test-Phase5Local.ps1` pass. The latter preserves caller validation, per-user cache/lifetime, MI-backed OBO, backend TLS and streaming/privacy guards.
+- `Invoke-Phase8.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure` passes native provider validation and strict structured what-if: **5 Create, 1 Modify, 0 Delete, 41 Ignore**. Creates are metadata API, root/wildcard GET operations, static policy and zero-capture diagnostic. The sole Modify is existing `dbx-mcp/policies/policy`; normalized core comparison permits only the discovery variable and four WWW-Authenticate values.
+- Provider XML export adds expression escaping and preserves encoded attribute newlines. Initial raw string comparison correctly stopped; a targeted comparison identified only those representation differences. New export normalization and its regression preserve exact expression text under XML attribute whitespace rules without changing OBO source. Protected baseline digest is `84880b0fd14193b556538bddfb61e8273c34e8acdf244852975c5f2ec9ef2e45`; reviewed source hash is `8527a99f892e513d45954fb67ae92e3fde4bd7ebdaacde6e06953e9b298228c6`.
+- All **five** focused Python cases pass in the verified x64 environment: exact resource/issuer/scope/bearer method, per-endpoint challenge, public discovery/OIDC/negative paths, environment validation before any credential/network/report operation and stdin-only clipboard token handling with no token output. Both new Python files pass Pylance syntax. No full editor type-check success is claimed for its previously documented interpreter limitation.
+- VS Code `1.149.0` ARM64, Node `26.13.0`, npm `11.15.0` measured. Public npm metadata confirms Inspector `2.17.0` engine `^22.23.4 || ^24.22.1 || >=26.12.1`. No Inspector package or other dependency was installed; no analyst gateway token was requested/exported/copied. Normal isolated operator CLI authentication supports the control-plane reads.
+- No RBAC, Entra app/grant/redirect, network, Databricks/data, APIM service/SKU/backend or existing diagnostic change is in the template. Child API resources do not support resource tags; parent demo/owner tags are preserved by the no-service-write scope. Optional clients are excluded. Node.js Azure deployment/Docker/new VM quota checks are not applicable.
+- Required AZCLI core helper ran against `phase8.bicep` and its explicit prefix parameter file: **OVERALL PASS** for CLI/auth/build/validate/what-if. Its pretty-text counters include property-diff lines; the strict structured resource preview above remains the authoritative **5 Create / 1 Modify / 0 Delete / 41 Ignore**. Its generated `infra\phase8.json` was safely removed.
+- Azure MCP policy lookup used the explicit demo tenant/subscription/group and returned eight inherited baseline/governance/Defender assignments. Existing deny/audit/deploy assignments were not modified or exempted. Provider validation passed for this exact child-resource change; no broader claim about unrelated resource compliance is made. Static compiled resource types are only APIs/operations/policies/diagnostics; no role or identity resource is added.
+- The azure-validate workflow completed through **UpdateStatus** at `2026-12-07T17:37:47.8525901Z`. All preparation checks pass; plan is **Validated (preparation only)**. No Phase 8 Apply, discovery HTTP success, VS Code native sign-in or Inspector login is claimed. Historical Phase 7 proofs are untouched; expiry and Phase 6 remain deferred. Await fresh live go after this exact preview.
 
 ### Phase 7 preparation and hybrid execution gates (2026-12-04)
 

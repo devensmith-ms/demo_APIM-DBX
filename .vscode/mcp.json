@@ -1,0 +1,26 @@
+{
+    "inputs": [
+        {
+            "type": "promptString",
+            "id": "advmcp-access-token",
+            "description": "Gateway access token for the selected demo analyst; not a Databricks token",
+            "password": true
+        }
+    ],
+    "servers": {
+        "advmcpFunctions": {
+            "type": "http",
+            "url": "https://apim-advmcp-demo.azure-api.net/dbx-mcp/functions/adv_mcp_demo/sales",
+            "headers": {
+                "Authorization": "Bearer ${input:advmcp-access-token}"
+            }
+        },
+        "advmcpRetailGenie": {
+            "type": "http",
+            "url": "https://apim-advmcp-demo.azure-api.net/dbx-mcp/genie/01f1ef68f3b6170aadf8374f146628ac",
+            "headers": {
+                "Authorization": "Bearer ${input:advmcp-access-token}"
+            }
+        }
+    }
+}

@@ -1,11 +1,13 @@
 <policies>
   <inbound>
+    <!-- Available to on-error even if an inherited policy rejects the request. -->
+    <set-variable name="oauthMetadataUrl" value='@("https://apim-advmcp-demo.azure-api.net/.well-known/oauth-protected-resource" + new Uri(context.Request.OriginalUrl.ToString()).PathAndQuery)' />
     <base />
     <choose>
       <when condition='@(!context.Request.Headers.GetValueOrDefault("Authorization", "").StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))'>
         <return-response>
           <set-status code="401" reason="Unauthorized" />
-          <set-header name="WWW-Authenticate" exists-action="override"><value>Bearer</value></set-header>
+          <set-header name="WWW-Authenticate" exists-action="override"><value>@("Bearer resource_metadata=\"" + (string)context.Variables["oauthMetadataUrl"] + "\", scope=\"api://{{gateway-app-id}}/mcp.access\"")</value></set-header>
           <set-header name="Content-Type" exists-action="override"><value>application/json</value></set-header>
           <set-body>{"error":"unauthorized"}</set-body>
         </return-response>
@@ -33,7 +35,7 @@
       <when condition='@(!Regex.IsMatch((string)context.Variables["userOid"], "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))'>
         <return-response>
           <set-status code="401" reason="Unauthorized" />
-          <set-header name="WWW-Authenticate" exists-action="override"><value>Bearer error="invalid_token"</value></set-header>
+          <set-header name="WWW-Authenticate" exists-action="override"><value>@("Bearer error=\"invalid_token\", resource_metadata=\"" + (string)context.Variables["oauthMetadataUrl"] + "\", scope=\"api://{{gateway-app-id}}/mcp.access\"")</value></set-header>
           <set-body>{"error":"invalid_user"}</set-body>
         </return-response>
       </when>
@@ -69,7 +71,7 @@
             </trace>
             <return-response>
               <set-status code="401" reason="Unauthorized" />
-              <set-header name="WWW-Authenticate" exists-action="override"><value>Bearer error="invalid_token"</value></set-header>
+              <set-header name="WWW-Authenticate" exists-action="override"><value>@("Bearer error=\"invalid_token\", resource_metadata=\"" + (string)context.Variables["oauthMetadataUrl"] + "\", scope=\"api://{{gateway-app-id}}/mcp.access\"")</value></set-header>
               <set-header name="Content-Type" exists-action="override"><value>application/json</value></set-header>
               <set-body>{"error":"token_exchange_failed"}</set-body>
             </return-response>
@@ -121,7 +123,7 @@
       <when condition='@(!context.Variables.ContainsKey("callerJwt") || context.LastError.Source == "validate-azure-ad-token")'>
         <return-response>
           <set-status code="401" reason="Unauthorized" />
-          <set-header name="WWW-Authenticate" exists-action="override"><value>Bearer error="invalid_token"</value></set-header>
+          <set-header name="WWW-Authenticate" exists-action="override"><value>@("Bearer error=\"invalid_token\", resource_metadata=\"" + (string)context.Variables["oauthMetadataUrl"] + "\", scope=\"api://{{gateway-app-id}}/mcp.access\"")</value></set-header>
           <set-header name="Content-Type" exists-action="override"><value>application/json</value></set-header>
           <set-body>{"error":"unauthorized"}</set-body>
         </return-response>
