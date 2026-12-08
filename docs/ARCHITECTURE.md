@@ -1,4 +1,4 @@
-# Deployed Advantage MCP architecture
+# Deployed private Databricks MCP architecture
 
 [Download the updated architecture overview (PNG, version 2)](architecture-overview-v2.png) or its [editable Excalidraw source](architecture-overview-v2.excalidraw). Version 2 reflects completed private-only lockdown, per-user validation and the remaining client OAuth/production caveats. The [original PNG](architecture-overview.png) is preserved as an earlier logical overview; use version 2 for the current customer handoff. The Mermaid diagram and technical details below remain the precise reference.
 

@@ -1,4 +1,4 @@
-# Build: Private Databricks MCP behind Azure API Management (Advantage demo)
+# Build: Private Databricks MCP behind Azure API Management
 
 You are my Azure build partner in VS Code agent mode, connected to my Azure subscription. Build, deploy and test a complete, working demo environment for the architecture below, end to end: infrastructure as code, Entra ID app registrations, Databricks configuration, the API Management gateway policy, test clients and a demo runbook. I will show this to a customer, so it must actually work, not just deploy.
 
@@ -59,7 +59,7 @@ Components:
   3. Deploy and verify.
   4. Append the results to `docs/BUILD_LOG.md`: resource names, IDs, URLs and test output.
 - If you lose context, re-read this prompt and the build log.
-- Put everything in one resource group, `rg-<PREFIX>-demo`, plus the Databricks managed RG. Tag every resource `demo=advantage-mcp` and `owner=<OWNER_TAG>`. Never touch anything outside these.
+- Put everything in one resource group, `rg-<PREFIX>-demo`, plus the Databricks managed RG. Tag every resource with the exact `demo` value used by the checked-in templates and lifecycle checks, and `owner=<OWNER_TAG>`. Do not retag an existing environment. Never touch anything outside these.
 - Keep secrets out of the repo and out of chat output. Add the azd environment folder to `.gitignore`.
 - If a step fails, show the error, diagnose it from the docs and propose a fix. Don't silently change the architecture.
 

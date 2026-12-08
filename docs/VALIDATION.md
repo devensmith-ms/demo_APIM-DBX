@@ -1,6 +1,6 @@
 # Requirements and validation matrix
 
-**Compiled December 7, 2026.** This is an evidence reconciliation, not a new live test run or a production certification. It covers the [original phased requirements](advantage-mcp-demo-copilot-prompt.md) and their agreed changes. Later successful recovery supersedes an earlier failed attempt; the [build log][Log] retains the failure history.
+**Compiled December 7, 2026.** This is an evidence reconciliation, not a new live test run or a production certification. It covers the [original phased requirements](private-mcp-demo-copilot-prompt.md) and their agreed changes. Later successful recovery supersedes an earlier failed attempt; the [build log][Log] retains the failure history.
 
 **Overall: Phase 6 is complete and the selected Local-client demo path is accepted.** Public ingress is disabled, authenticated laptop requests are denied, the same-user private API receipt passed, the workspace UI is user-confirmed and the jumpbox is restored to deallocated. Genuine-expiry testing is deferred, native OAuth remains blocked, and the original all-tests definition of done is not yet met.
 
@@ -234,7 +234,7 @@ Phase6 is complete; do not replay Apply or start the VM just to refresh this tab
 2. Keep the accepted Local fallback or separately approve a native OAuth compatibility redesign; do not weaken audience/scope validation.
 3. Rehearse the full runbook under its actual chosen scope. Inspector OAuth and optional clients remain outside the verified path.
 
-[Requirements]: advantage-mcp-demo-copilot-prompt.md
+[Requirements]: private-mcp-demo-copilot-prompt.md
 [Log]: BUILD_LOG.md
 [Architecture]: ARCHITECTURE.md
 [Runbook]: DEMO.md

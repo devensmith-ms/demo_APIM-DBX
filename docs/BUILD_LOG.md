@@ -1,4 +1,4 @@
-# Advantage MCP build log
+# Private Databricks MCP build log
 
 ## 2026-12-01 - Phase 0: read-only preflight
 
@@ -721,7 +721,7 @@ Gateway base: **https://apim-advmcp-demo.azure-api.net/dbx-mcp**
 - The user said **Continue** after the remaining-work proposal: existing jumpbox, one new store-count function and one Store Performance Genie, both users' new-tool calls, private same-user support comparison and original power restoration. This is the fresh scoped go; no Phase 6 or expiry-test restart. The supplemental context/new-grant confirmation form was unavailable; no form answer was fabricated. Writes remain guarded by the original operator identity, exact jumpbox/private DNS and explicit local `Apply -Approve`.
 - Fresh read-only config-once Plan passes: new function and matching Genie are absent, source/permission scope is unchanged and live APIM privacy/configuration fingerprint is recorded. Nine focused Python tests and PowerShell staging/approval/parser/caller-safe SQL checks pass. The staging Plan validates the eleven-file allowlist.
 - Confirmed the same existing subscription/resource group in **East US** using only the isolated operator profile. The VM was already **PowerState/running** at this preflight, unlike its earlier recorded deallocated state. Saved that current original state and do not deallocate it as an assumed cost cleanup.
-- Successfully staged **eleven allowlisted code/manifest files plus public configuration** at `C:\ProgramData\AdvantageMcp\Phase7-556da171dbdb436380a365e846c6ef43`. Host jumpbox state records `staged`, original running power, this nonce and path. No auth cache or bearer was copied; do not regenerate the host plan nonce after staging.
+- Successfully staged **eleven allowlisted code/manifest files plus public configuration** in the deployment-specific guest directory for `Phase7-556da171dbdb436380a365e846c6ef43`. Host jumpbox state records `staged`, original running power, this nonce and the exact path. No auth cache or bearer was copied; do not regenerate the host plan nonce after staging.
 - A supplemental inline readiness probe did not return its expected marker. Repeating the checks through a file-based Run Command succeeded: exactly **12 files**, matching nonce, workspace DNS exactly **10.41.2.5**, Python **3.14.3** at `C:\Program Files\Python314\python.exe`. No data/identity/configuration change or credential fallback was used to resolve the probe.
 - Next requires the user in Bastion: copy the public package into their own LOCALAPPDATA, install the pinned environment there, sign in as the original setup operator for Plan/approved Apply, then as analyst A for the private same-user comparison. Host collection, fresh A/B new-tool calls with `--defer-expired`, final unchanged-APIM/telemetry checks and recorded-power restoration follow. No new function/Genie/grants yet; existing results remain intact, public access stays Enabled and expiry stays deferred.
 

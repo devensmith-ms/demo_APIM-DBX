@@ -1,6 +1,8 @@
-# Advantage MCP demo
+# Private Databricks MCP demo
 
 This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content/direct Gate A and Phase 4 Entra configuration passed. Phase 5 APIM and real user-A OBO/MCP are deployed and verified, including West-only Genie results and sanitized per-user telemetry. Phase 6 is complete: Databricks public access Disabled, authenticated public network403, same-user private HTTP200, user-confirmed workspace UI, gateway functions/completed Genie SQL and original deallocated VM power restored. See the [build log](docs/BUILD_LOG.md).
+
+![Azure Databricks MCP gateway architecture](docs/architecture-overview.png)
 
 See the [requirements and validation matrix](docs/VALIDATION.md) for all recorded passes, the native OAuth failure, deferred expiry, untested capabilities and user-confirmed versus independently captured proof. It is an evidence snapshot, not a declaration that the original all-tests definition of done is complete.
 
@@ -61,7 +63,7 @@ The verified content is one new caller-safe `store_count_by_region()` function a
 .\scripts\Stage-Phase7JumpboxTests.ps1 -Mode Stage -Approve -AzureConfigDirectory .\.azure\operator-azure
 ```
 
-Connect through Bastion. Copy the printed `C:\ProgramData\AdvantageMcp\Phase7-<run-id>` package to a new per-user `LOCALAPPDATA\AdvantageMcp\Phase7-<run-id>` folder, change to that folder, then:
+Connect through Bastion. Copy the package from the guest path printed by the staging script to a new per-user `LOCALAPPDATA\McpDemo\Phase7-<run-id>` folder, change to that folder, then:
 
 Use **PowerShell 7** inside the jumpbox. For an already-staged run, do not regenerate the host plan or restage: the package and receipts are bound to its existing nonce/APIM hash. Guest Plan uses the staged public configuration and preserves that binding.
 
@@ -146,11 +148,11 @@ Initial deployment commands below are historical reference, not recovery command
 .\scripts\Invoke-Phase6.ps1 -Mode Apply -Approve -AzureConfigDirectory .\.azure\operator-azure
 ```
 
-The following guest command was used for acceptance. A future fresh private test requires explicitly starting/connecting to the currently deallocated jumpbox; do not replay Apply:
+The following guest command was used for acceptance. Run it from the guest directory printed by the Phase 6 staging step; its path is deployment-specific. A future fresh private test requires explicitly starting/connecting to the currently deallocated jumpbox; do not replay Apply:
 
 ```powershell
 & 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile `
-    -File C:\ProgramData\AdvantageMcp\Test-Phase6PrivateAccess.ps1 -Login
+    -File .\Test-Phase6PrivateAccess.ps1 -Login
 ```
 
 Sign in as **demo user A**, not the operator, then open the workspace UI in jumpbox Edge and complete SSO. No VPN is needed. Do not send tokens or private proof files. In the initial acceptance workflow, the host collected the sanitized proof and recorded the browser gate only after the actual user confirmation:
@@ -368,7 +370,7 @@ Deployment `advmcp-phase1-network-only` succeeded after the user's go. The appro
 
 **No laptop VPN is required.** Open [vm-advmcp-jump in Azure portal](https://portal.azure.com/#resource/subscriptions/82c65f50-9b41-45fe-b9f5-7539278c0f28/resourceGroups/rg-advmcp-demo/providers/Microsoft.Compute/virtualMachines/vm-advmcp-jump/overview), select **Connect > Bastion > Microsoft Entra ID (Preview)** and sign in with the approved demo-tenant operator account. Verify that the desktop and Edge open. Do not select local-password authentication or retrieve the Key Vault secret. Windows browser Entra RDP is public preview; MFA/Conditional Access still apply. Allow portal/Bastion pop-ups if required.
 
-- [Demo specification](docs/advantage-mcp-demo-copilot-prompt.md)
+- [Demo specification](docs/private-mcp-demo-copilot-prompt.md)
 - [Deployment plan](.azure/deployment-plan.md)
 - [Build log](docs/BUILD_LOG.md)
 
@@ -468,4 +470,4 @@ Run local guard tests with `.\tests\Test-Phase1Local.ps1`. To also verify the Wi
 
 To complete Phase 1, use the Azure portal to open **vm-advmcp-jump > Connect > Bastion**, authenticate as `advadmin` using the Key Vault secret `jumpbox-admin-password`, and verify Edge in a real browser RDP session. Retrieve the password through the portal for use in the Bastion password field; never copy it into chat or a tracked file. Record that manual result separately; ARM readiness is not proof of interactive RDP.
 
-The Windows Custom Script Extension starts under Windows PowerShell, so [the installer](scripts/Install-JumpboxTools.ps1) has a minimal 5.1-compatible bootstrap that installs and re-enters PowerShell 7. It installs Azure CLI, Python 3.14.3, Databricks CLI 1.29.0 and Edge if missing. Microsoft/Python installers require valid publisher signatures; the Databricks archive has a pinned SHA-256. Installer failures stop provisioning. Guest version and outbound results are saved in `C:\ProgramData\AdvantageMcp\verification.json`. Installer packages are removed after success.
+The Windows Custom Script Extension starts under Windows PowerShell, so [the installer](scripts/Install-JumpboxTools.ps1) has a minimal 5.1-compatible bootstrap that installs and re-enters PowerShell 7. It installs Azure CLI, Python 3.14.3, Databricks CLI 1.29.0 and Edge if missing. Microsoft/Python installers require valid publisher signatures; the Databricks archive has a pinned SHA-256. Installer failures stop provisioning. Guest version and outbound results are saved as `verification.json` in the installer's deployment-specific ProgramData directory. Installer packages are removed after success.

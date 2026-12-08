@@ -1,4 +1,4 @@
-# Advantage MCP: 15-minute demo runbook
+# Private Databricks MCP: 15-minute demo runbook
 
 ## Status and promises
 
@@ -181,10 +181,9 @@ Get-Content -Raw .\.azure\advmcp\phase7-telemetry-result.json | ConvertFrom-Json
 
 **Say:** "The support test used the same user and same read-only MCP request once privately/directly and once through APIM. Business results matched. This gives support a reproducible way to separate gateway issues from endpoint/data issues."
 
-These are saved, timestamped receipts, not live calls made by displaying them. To refresh the private comparison before a session, inside the existing jumpbox's per-user package:
+These are saved, timestamped receipts, not live calls made by displaying them. To refresh the private comparison before a session, first change to the existing jumpbox's per-user package directory for run `556da171dbdb436380a365e846c6ef43`, using the path from your staging session, then run:
 
 ```powershell
-Set-Location (Join-Path $env:LOCALAPPDATA 'AdvantageMcp\Phase7-556da171dbdb436380a365e846c6ef43')
 .\tests\test_support_boundary.ps1 -ConfigPath .\phase7-public-config.json `
     -AzureConfigDirectory .\.azure\phase7-user-a -User A -Login
 ```
