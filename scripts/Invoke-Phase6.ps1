@@ -131,6 +131,10 @@ try {
     Initialize-Phase6GuestProof $state $statePath
     Write-Warning 'Lockdown/public-denial/gateway checks passed. Jumpbox is running for the required local user-A API and browser checks. Complete them through Bastion, then run Verify and explicitly confirm the browser gate.'
 } finally {
-    foreach($key in $keys) {[Environment]::SetEnvironmentVariable($key,$saved[$key])}
+    foreach($key in $keys) {
+        if($null -eq $saved[$key]) {
+            if(Test-Path -LiteralPath "Env:\$key") {Remove-Item -LiteralPath "Env:\$key"}
+        } else {[Environment]::SetEnvironmentVariable($key,$saved[$key])}
+    }
     Pop-Location
 }

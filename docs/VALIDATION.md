@@ -2,7 +2,7 @@
 
 **Compiled December 7, 2026.** This is an evidence reconciliation, not a new live test run or a production certification. It covers the [original phased requirements](advantage-mcp-demo-copilot-prompt.md) and their agreed changes. Later successful recovery supersedes an earlier failed attempt; the [build log][Log] retains the failure history.
 
-**Overall: the selected Local-client demo path is accepted, but the original private-only/all-tests definition of done is not yet met.** Workspace public access remains Enabled, genuine-expiry testing is deferred, and native OAuth remains blocked.
+**Overall: Phase 6 is complete and the selected Local-client demo path is accepted.** Public ingress is disabled, authenticated laptop requests are denied, the same-user private API receipt passed, the workspace UI is user-confirmed and the jumpbox is restored to deallocated. Genuine-expiry testing is deferred, native OAuth remains blocked, and the original all-tests definition of done is not yet met.
 
 ## Status and evidence legend
 
@@ -21,15 +21,15 @@ Evidence types: **Live** = independently captured service/tool execution; **Conf
 
 | Result | Rows |
 |---|---:|
-| PASS | 83 |
+| PASS | 89 |
 | FAIL | 1 |
-| DEFERRED | 9 |
+| DEFERRED | 3 |
 | UNTESTED | 4 |
 | UNSUPPORTED | 1 |
 | N/A | 5 |
 | **Total** | **103** |
 
-These are traceability-row counts, including overlapping top-level summaries, not103 independent live tests or a pass percentage. The83 passes include configuration checks, tested script safety, delivered files and explicitly identified user confirmations.
+These are traceability-row counts, including overlapping top-level summaries, not103 independent live tests or a pass percentage. The89 passes include configuration checks, tested script safety, delivered files and explicitly identified user confirmations.
 
 Dates below are Pacific dates unless UTC is specified. The main A/B/new-tool live run was December 4 Pacific / December 5 UTC. Post-Phase-8 SDK/discovery checks and Local-client acceptance were December 7. Earlier quota/role checks are historical observations, not current reservations or PIM-role guarantees.
 
@@ -37,7 +37,7 @@ Dates below are Pacific dates unless UTC is specified. The main A/B/new-tool liv
 
 | ID | Requirement | Result | Evidence and qualification |
 |---|---|---|---|
-| R1 | Databricks has private-only ingress; direct laptop access is blocked | DEFERRED | Phase 6 was not applied. PNA is Enabled; the authenticated public baseline returned200. Having a private backend route does not satisfy this requirement. [Lockdown] |
+| R1 | Databricks has private-only ingress; direct laptop access is blocked | PASS | Live PNA Disabled plus authenticated no-proxy public SCIM Me and clusters/list network403; APIM functions/completed Genie SQL still work. Same-user private HTTP200 receipt verified, actual UI user-confirmed and original VM power restored; Phase6 complete. [LockdownState] [LockdownPublic] [LockdownRuntime] |
 | R2 | Each caller retains their own Unity Catalog permissions | PASS | Live A/B gateway functions, completed Genie SQL and read-only SQL show West/East isolation and finance asymmetry; no shared Databricks identity substitutes for the user. [Matrix] |
 | R3 | New functions/Genie spaces work without changing the MCP gateway configuration | PASS | Live A/B calls to the added function and second Genie, with equal before/after/final APIM fingerprints at creation time. Phase 8 later intentionally changed discovery, not content-specific routes. [ConfigureOnce] |
 
@@ -119,12 +119,12 @@ Dates below are Pacific dates unless UTC is specified. The main A/B/new-tool liv
 
 | ID | Validation or requirement | Result | Type / evidence |
 |---|---|---|---|
-| P6-01 | Isolated lockdown code/provider validation/exact preview | PASS | Config/Test:0 Create,1 Modify,0 Delete,40 Ignore; only PNA Enabled-to-Disabled, writable state preserved. Validation is not deployment. [Lockdown] [Log] |
-| P6-02 | Workspace publicNetworkAccess actually Disabled | DEFERRED | User explicitly kept it Enabled. No Phase6 completion state exists. [Lockdown] |
-| P6-03 | Authenticated laptop call denied by network after lockdown | DEFERRED | Only the pre-lockdown authenticated HTTP200 baseline exists; no post-lockdown denial is claimed. [Lockdown] |
-| P6-04 | Same-user private request succeeds after lockdown | DEFERRED | Existing private support equality passed with PNA Enabled; it is not post-lockdown proof. [Support] |
-| P6-05 | Actual browser UI works privately after lockdown | DEFERRED | Earlier UI acceptance does not satisfy the separate post-lockdown human gate. [Log] |
-| P6-06 | Gateway regression succeeds after disabling public ingress | DEFERRED | Gateway works now; no Disabled-PNA runtime proof yet. [PostUpdate] |
+| P6-01 | Isolated lockdown code/provider validation/exact preview | PASS | Config/Test:0 Create,1 Modify,0 Delete,40 Ignore; only PNA Enabled-to-Disabled. Preserved writable digest matches after deployment. Empty provider-added privateLinkAssets handled narrowly; populated assets/unknown settings still rejected. [Lockdown] [Log] |
+| P6-02 | Workspace publicNetworkAccess actually Disabled | PASS | Live deployment advmcp-phase6 Succeeded at22:56:06Z December7; exact workspace read-back Disabled/Succeeded and unchanged writable digest. Final state phase6-complete; VM independently verified deallocated. [LockdownState] [Log] |
+| P6-03 | Authenticated laptop call denied by network after lockdown | PASS | Live expected-user baseline200 before update; after propagation, network403 at23:02:15Z. Explicit no-proxy retest at23:06:26Z gives network403 for both SCIM Me and clusters/list via public52.234.168.243. Initial post-update200 was not counted as isolation success. [LockdownPublic] [Log] |
+| P6-04 | Same-user private request succeeds after lockdown | PASS | Live guest-local expected-user-A SCIM Me HTTP200 via10.41.2.5 at2026-12-08T00:09:29.1123256Z; collected nonce/principal/request/post-lockdown timestamp all match. UTC/local DateTime comparison repaired with subsecond precision preserved, not by accepting stale proof. [LockdownState] [Log] |
+| P6-05 | Actual browser UI works privately after lockdown | PASS | User explicitly reported "workspace ui passed" at16:09:51 Pacific December7. Recorded as user-confirmed, not independently captured browser payload. ConfirmBrowser completed at00:20:15Z December8 and restored/verified original deallocated VM state. [LockdownState] [Log] |
+| P6-06 | Gateway regression succeeds after disabling public ingress | PASS | Live user-A SDK at23:05:35Z--23:06:10Z, after verified public denial: functions and completed Genie SQL both West/12,500/revenue3,305,949.12; zero other-region function rows/top brands3. Protected APIM digest unchanged. [LockdownRuntime] [LockdownPublic] |
 
 ## 9. Phase 7 -- actual end-to-end proofs
 
@@ -194,7 +194,7 @@ Dates below are Pacific dates unless UTC is specified. The main A/B/new-tool liv
 | X-05 | Production SLA, Premium/WAF/transit-network design implemented | N/A | Developer/External demo only; production guidance documented, not deployed/tested. [Architecture] |
 | DOD-01 | All Phase7 checks pass, including genuine expiry | DEFERRED | Both users/non-expiry checks passed; overall gateway report remains passed=false because expiry is deferred. [Matrix] |
 | DOD-02 | Validation output/IDs/chronology saved in the build log | PASS | File: successes, corrected failures, deferred gates and user-confirmed versus independently captured evidence are preserved. [Log] |
-| DOD-03 | Full original private-only demo runnable as proven from a fresh terminal | DEFERRED | Runbook delivered, but lockdown, genuine expiry and independent full rehearsal remain incomplete. Accepted Local fallback is documented, not represented as native OAuth. [Runbook] |
+| DOD-03 | Full original private-only demo runnable as proven from a fresh terminal | DEFERRED | Phase6 including private/browser acceptance and VM restoration is complete; genuine expiry and an independent full rehearsal remain incomplete. Accepted Local fallback is not represented as native OAuth. [Runbook] |
 
 ## 13. Corrected historical failures -- not current open failures
 
@@ -211,6 +211,9 @@ Dates below are Pacific dates unless UTC is specified. The main A/B/new-tool liv
 | Metadata POST mapped to502 | Exact OperationNotFound maps to404; conditional single-policy repair and live verification passed. [Log] |
 | Wrong analyst/account selected on device page | Expected-identity guard rejected it before clipboard/MCP access; fresh correct A sign-in succeeded. [Log] |
 | Connected MCP servers not exposed to a test chat | Actual UI identified Copilot-versus-Local mismatch; Local tools checked and user subsequently confirmed data tests. [Editor] [Log] |
+| Post-lockdown verifier rejected provider-added privateLinkAssets | Actual value was an empty array. Failing-before/passing-after regression permits only that empty property; exact writable digest verified and succeeded deployment recovered without another PUT. [Log] |
+| Public HTTP200 immediately after successful lockdown update | Bounded read-only recheck reached explicit network403 after propagation, then repeated without a proxy on two authenticated API paths. No public rollback or alternate access rule. [LockdownPublic] [Log] |
+| Valid private receipt incorrectly classified stale | Parsing deserialized DateTime values as strings lost UTC/local kind and fractional seconds. DateTimeOffset casts preserve both; focused regression failed before/passed after, including rejection of a receipt100ns before lockdown. Actual receipt then passed unchanged. [LockdownState] [Log] |
 
 Unresolved native OAuth remains **FAIL P8-06**, not a corrected historical issue.
 
@@ -225,10 +228,11 @@ Unresolved native OAuth remains **FAIL P8-06**, not a corrected historical issue
 
 ### Next gates
 
-1. Separately approve/apply Phase6 and capture public-denial, private API/UI and gateway proofs.
-2. Resume genuine expiry only if requested; obtain a real signed expired token rejection, then rerun the strict full aggregator.
-3. Keep the accepted Local fallback or separately approve a native OAuth compatibility redesign; do not weaken audience/scope validation.
-4. Rehearse the full runbook under its actual chosen scope. Inspector OAuth and optional clients remain outside the verified path.
+Phase6 is complete; do not replay Apply or start the VM just to refresh this table.
+
+1. Resume genuine expiry only if requested; obtain a real signed expired token rejection, then rerun the strict full aggregator.
+2. Keep the accepted Local fallback or separately approve a native OAuth compatibility redesign; do not weaken audience/scope validation.
+3. Rehearse the full runbook under its actual chosen scope. Inspector OAuth and optional clients remain outside the verified path.
 
 [Requirements]: advantage-mcp-demo-copilot-prompt.md
 [Log]: BUILD_LOG.md
@@ -239,6 +243,9 @@ Unresolved native OAuth remains **FAIL P8-06**, not a corrected historical issue
 [Identity]: ../.azure/advmcp/phase4-state.json
 [GatewayPolicy]: ../policies/dbx-mcp.xml
 [Lockdown]: ../.azure/advmcp/phase6-plan.json
+[LockdownState]: ../.azure/advmcp/phase6-state.json
+[LockdownPublic]: ../.azure/advmcp/phase6-public-result.json
+[LockdownRuntime]: ../.azure/advmcp/phase6-runtime-result.json
 [Matrix]: ../.azure/advmcp/phase7-gateway-result.json
 [ConfigureOnce]: ../.azure/advmcp/phase7-config-once-state.json
 [Support]: ../.azure/advmcp/phase7-support-result.json

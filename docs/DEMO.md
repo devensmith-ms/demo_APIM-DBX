@@ -8,7 +8,7 @@ For the complete per-phase pass/fail and deferred/untested breakdown, see the [r
 
 | Requirement | What can be shown now | Honest boundary |
 |---|---|---|
-| 1. Databricks stays private | APIM uses the private workspace endpoint; the jumpbox can reproduce the same user's call privately | **Workspace public access is still Enabled.** Phase 6 lockdown/public-denial/browser proof is deferred. Do not claim private-only ingress. |
+| 1. Databricks stays private | PNA Disabled; authenticated public network403, same-user private HTTP200, gateway functions/completed Genie SQL and workspace UI acceptance | Phase6 complete; UI is user-confirmed rather than independently captured browser output. Jumpbox restored to deallocated; explicitly start it before a fresh private demonstration. |
 | 2. Each user's own permissions | Actual SDK A/B tests: West/East isolation and finance allowed/denied; Local VS Code fallback accepted by the user | Native OAuth has AADSTS9010010; the prompted-token fallback works in **Local**, not this SDK harness. |
 | 3. Configure once | New store-count function and Store Performance Genie worked for A/B without changing the MCP gateway configuration | Creation already happened. Show the recorded proof and live tools; never replay initial-create scripts. Phase 8 later intentionally added OAuth discovery. |
 
@@ -73,9 +73,9 @@ Have the existing Bastion session ready if showing live private access. Starting
 
 ## 0:00-3:00 -- requirement 1: private backend, with the current caveat
 
-**Say:** "The public entry point is APIM. APIM reaches Databricks through Private Link, and the VM has no public IP. We intentionally left workspace public ingress enabled while validating functionality. Private-only isolation is not yet a completed claim."
+**Say:** "The public entry point is APIM. APIM reaches Databricks through Private Link, and the VM has no public IP. Workspace public ingress is disabled: the same user's authenticated laptop request receives network403 while gateway calls still succeed. The private API receipt passed, the user confirmed the workspace UI, and the jumpbox was restored to deallocated."
 
-Open [ARCHITECTURE.md](ARCHITECTURE.md). Show the unchanged current setting:
+Open [ARCHITECTURE.md](ARCHITECTURE.md). Show the current setting:
 
 ```powershell
 $previous = $env:AZURE_CONFIG_DIR
@@ -90,13 +90,13 @@ try {
 }
 ```
 
-Expect Enabled / NoAzureDatabricksRules. In PowerShell **inside the jumpbox**:
+Expect Disabled / NoAzureDatabricksRules. In PowerShell **inside the jumpbox**:
 
 ```powershell
 Resolve-DnsName 'adb-7405604969099787.7.azuredatabricks.net' -Type A -DnsOnly
 ```
 
-Expect private workspace API address **10.41.2.5**. DNS/TLS alone is not authenticated access proof. Show the saved same-user support receipt below, or the pre-run private comparison. Do not demonstrate a laptop denial until Phase 6 is separately applied and verified.
+Expect private workspace API address **10.41.2.5**. DNS/TLS alone is not authenticated access proof. Show the saved post-lockdown public-denial, same-user private HTTP200 and completed-gateway receipts in the [validation matrix](VALIDATION.md), alongside the explicitly user-confirmed browser gate. The earlier same-user support receipt below remains historical; the separate Phase6 receipt proves post-lockdown private acceptance.
 
 ## 3:00-8:00 -- requirement 2: caller identity survives the gateway
 
@@ -223,7 +223,7 @@ The following are **future opt-in examples, not part of this demo execution**:
 
 Stopping deallocates only **vm-advmcp-jump** and stops only **advmcp-demo-sql / 3db7736e8cb7e84c**. Queries can start the warehouse again. APIM Developer, Bastion, NAT, Private Link, disks/storage and telemetry still cost money; this is not a zero-cost switch.
 
-After a future Phase 6 lockdown, run the `Warehouse` target from an already-authorized private host/jumpbox, then the `Jumpbox` target from the laptop. Both use the same static scripts and their own isolated local operator sign-in; do not relay a token. Do not deallocate the VM hosting your only operator session before finishing warehouse work.
+With Phase 6 lockdown now applied, run the `Warehouse` target from an already-authorized private host/jumpbox, then the `Jumpbox` target from the laptop. Both use the same static scripts and their own isolated local operator sign-in; do not relay a token. Do not deallocate the VM hosting your only operator session before finishing warehouse work.
 
 ```powershell
 # Private host, plan first:
@@ -236,7 +236,7 @@ Teardown deletes **rg-advmcp-demo**, then exactly the gateway and demo-client ap
 
 ## Remaining gates
 
-- Phase 6: separate go, public-access lockdown, actual public denial/private/browser/gateway proof.
+- Phase 6 is complete, including private/browser acceptance and original VM power restoration. Do not replay Apply; later private demonstrations need an explicitly started jumpbox.
 - Genuine expiry: explicitly deferred, not passed.
 - Native VS Code/Inspector OAuth: resource/scope compatibility unresolved; Local fallback is the accepted current route.
 - Optional Copilot Studio, Unity Gateway rate limit and claude.ai: not authorized or implemented.

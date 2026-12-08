@@ -1,6 +1,6 @@
 # Phase 8: VS Code and MCP Inspector
 
-The approved Phase 8 gateway update is deployed and public discovery checks pass. **Native VS Code sign-in is currently blocked by AADSTS9010010**, described below; metadata success is not a real client sign-in pass. Databricks public access remains Enabled; Phase 6 and genuine-expiry testing stay deferred.
+The approved Phase 8 gateway update is deployed and public discovery checks pass. **Native VS Code sign-in is currently blocked by AADSTS9010010**, described below; metadata success is not a real client sign-in pass. Phase 6 is complete: Disabled Databricks public access, authenticated public denial, same-user private HTTP200, user-confirmed workspace UI, gateway functions/completed Genie SQL and restored deallocated VM. Genuine expiry stays deferred.
 
 **Approved fallback accepted:** the user confirmed successful functions testing in the Local chat at **12:52 PM Pacific on December 7**, then confirmed the Genie test complete at **12:53 PM**. These are user-confirmed results; raw Local-chat tool outputs were not independently captured. This acceptance does not verify native OAuth, SDK forwarding or Inspector OAuth.
 
@@ -48,7 +48,7 @@ Apply is initial-create-only and refuses existing/partial state. Plan/Apply comp
 
 The verifier checks public metadata, exact resources, tenant/scope, missing/malformed-token challenges and the Entra OIDC issuer. Its result explicitly says actual client sign-in is **not** proven.
 
-After a separately approved Phase 6 lockdown, use `-Mode Verify -PrivateWorkspace` to expect Disabled public access. It never changes that setting; Plan/Apply retain the current Enabled requirement.
+The Phase 6 lockdown is now applied. Any future Phase 8 configuration check must use `-Mode Verify -PrivateWorkspace` to expect Disabled public access. It never changes that setting; initial-create Plan/Apply still require Enabled and must not be replayed. Keep the saved Local-fallback acceptance separate from configuration-only checks.
 
 Phase 7's unchanged-APIM hash remains valid historical configure-once evidence. Phase 8 intentionally changes discovery headers after that test; do not overwrite Phase 7 receipts or expect its old whole-APIM fingerprint to equal the post-Phase-8 configuration.
 

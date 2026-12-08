@@ -1,8 +1,8 @@
 # Deployed Advantage MCP architecture
 
-[Download the rendered architecture overview (PNG)](architecture-overview.png). The image is a logical presentation overview; the Mermaid diagram and technical details below remain the precise reference for connections and resource placement.
+[Download the rendered architecture overview (PNG)](architecture-overview.png). The image is a **historical pre-lockdown** logical overview: its Enabled/deferred label is no longer current. The updated Mermaid diagram and technical details below are the precise current reference.
 
-**As built, December 7, 2026:** a private APIM-to-Databricks path with deliberately **Enabled workspace public access**. Phase 6 lockdown and genuine expiry testing remain deferred. VS Code's editor-managed **Local** prompted-token fallback is user-confirmed; native OAuth/SDK forwarding is not working.
+**As built, December 7, 2026 Pacific:** workspace public access is **Disabled**. Authenticated laptop requests receive network403 while APIM functions/completed Genie SQL pass over the private backend. Phase 6 is complete: guest-local user-A HTTP200 receipt verified, actual workspace UI user-confirmed and jumpbox restored to deallocated. Genuine expiry remains deferred. VS Code's editor-managed **Local** prompted-token fallback is user-confirmed; native OAuth/SDK forwarding is not working.
 
 ## Runtime and management boundaries
 
@@ -32,7 +32,7 @@ flowchart LR
         DNS["Private DNS linked to hub + spoke<br/>privatelink.azuredatabricks.net<br/>privatelink.vaultcore.azure.net"]
         KV["kv-advmcp-hkdmtj6s<br/>RBAC / public Disabled<br/>jumpbox password only"]
         Logs["appi-advmcp-demo + log-advmcp-demo<br/>caller oid / MCP path / status<br/>0 body bytes, no captured headers"]
-        Workspace["dbw-advmcp-demo - Premium<br/>workspace 7405604969099787<br/>public access ENABLED - lockdown deferred"]
+        Workspace["dbw-advmcp-demo - Premium<br/>workspace 7405604969099787<br/>public access DISABLED"]
     end
 
     Managed["rg-advmcp-dbx-managed<br/>provider-owned workspace/storage resources<br/>never directly edited or deleted by our scripts"]
@@ -67,7 +67,7 @@ flowchart LR
     APIPE --- Workspace
     AuthPE --- Workspace
     APIM -->|"Sanitized traces only"| Logs
-    Admin -.->|"Public workspace access still possible<br/>not a private-only deployment yet"| Workspace
+    Admin -.->|"Direct public request blocked<br/>authenticated network HTTP 403"| Workspace
 ```
 
 The two metadata GET operations are **discovery**, not MCP-server registrations. Azure also created a default Echo sample API; it remains untouched. `dbx-mcp` is still the sole Databricks MCP forwarding API.
@@ -119,7 +119,8 @@ A sees West and finance; B sees East and finance permission denial. Both see 10 
 | VS Code Local prompted-token functions and Genie tests | User-confirmed December 7; raw Local result payloads not independently captured |
 | Metadata, exact 401 challenges, preserved OBO/streaming/privacy after Phase 8 | Verified |
 | Native OAuth in VS Code / Inspector | Blocked or unverified due AADSTS9010010 resource/scope mismatch |
-| Public workspace denial and post-lockdown browser/private/gateway proof | **Deferred Phase 6**, not proven by a private endpoint alone |
+| Disabled public access, authenticated public network denial and post-lockdown gateway functions/completed Genie SQL | Verified December 7; preserved writable workspace/APIM configuration |
+| Guest-local user-A private API/browser proof and original VM power restoration | **Phase 6 complete**; nonce/principal/time-bound private HTTP200 verified, UI user-confirmed, original deallocated VM state restored/read back |
 | Genuine expired-token rejection | **Deferred**, not counted as passed |
 | Copilot Studio, claude.ai, Vector Search, QPM limits, long-duration SSE reliability | Not deployed/tested as client or workload demonstrations |
 

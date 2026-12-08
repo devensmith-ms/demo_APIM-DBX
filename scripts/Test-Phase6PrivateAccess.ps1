@@ -56,5 +56,9 @@ try {
     if($null -ne $client) {$client.DefaultRequestHeaders.Authorization=$null;$client.Dispose()}
     if($null -ne $handler) {$handler.Dispose()}
     $accessToken=$null;$tokenOutput=$null;$part=$null;$claims=$null
-    foreach($key in $keys) {[Environment]::SetEnvironmentVariable($key,$saved[$key])}
+    foreach($key in $keys) {
+        if($null -eq $saved[$key]) {
+            if(Test-Path -LiteralPath "Env:\$key") {Remove-Item -LiteralPath "Env:\$key"}
+        } else {[Environment]::SetEnvironmentVariable($key,$saved[$key])}
+    }
 }

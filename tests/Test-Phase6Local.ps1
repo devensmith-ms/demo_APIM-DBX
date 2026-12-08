@@ -46,6 +46,11 @@ try {
     $workspace.properties | Add-Member -NotePropertyName encryption -NotePropertyValue ([pscustomobject]@{key='must-not-drop'})
     Assert-Throws {Get-Phase6WorkspaceParameters $workspace} 'Unmodeled workspace property'
     $workspace.properties.PSObject.Properties.Remove('encryption')
+    $workspace.properties | Add-Member -NotePropertyName privateLinkAssets -NotePropertyValue @()
+    if((Get-Phase6SnapshotDigest (Get-Phase6WorkspaceParameters $workspace)) -ne $digest) {throw 'Empty provider-added privateLinkAssets must not change the preserved writable snapshot.'}
+    $workspace.properties.privateLinkAssets=@([pscustomobject]@{id='unmodeled-asset'})
+    Assert-Throws {Get-Phase6WorkspaceParameters $workspace} 'Unmodeled workspace property'
+    $workspace.properties.PSObject.Properties.Remove('privateLinkAssets')
     $before=[pscustomobject]@{properties=[pscustomobject]@{publicNetworkAccess='Enabled';requiredNsgRules='NoAzureDatabricksRules'}}
     $after=[pscustomobject]@{properties=[pscustomobject]@{publicNetworkAccess='Disabled';requiredNsgRules='NoAzureDatabricksRules'}}
     $delta=[pscustomobject]@{path='properties.publicNetworkAccess';propertyChangeType='Modify';before='Enabled';after='Disabled'}
@@ -69,6 +74,31 @@ $proof.oidDigest='c'*64
 Assert-Throws {Assert-Phase6GuestProof $proof $state} 'different principal'
 $proof.oidDigest='b'*64;$proof.verifiedAtUtc='2026-01-01T09:00:00Z'
 Assert-Throws {Assert-Phase6GuestProof $proof $state} 'stale'
+$state.lockdownCompletedAtUtc=('{"timestamp":"2026-12-07T22:57:37.6148751Z"}' | ConvertFrom-Json).timestamp
+$proof.verifiedAtUtc=('{"timestamp":"2026-12-07T16:09:29.1123256-08:00"}' | ConvertFrom-Json).timestamp
+Assert-Phase6GuestProof $proof $state
+$proof.verifiedAtUtc=('{"timestamp":"2026-12-07T14:57:37.6148750-08:00"}' | ConvertFrom-Json).timestamp
+Assert-Throws {Assert-Phase6GuestProof $proof $state} 'stale'
+$powerFixture=@{state='PowerState/deallocated';reads=0}
+$previousSubscription=$env:AZURE_SUBSCRIPTION_ID
+try {
+    $env:AZURE_SUBSCRIPTION_ID='00000000-0000-0000-0000-000000000001'
+    function Invoke-AzJson {
+        param([string[]]$Arguments)
+        if(($Arguments[0..1] -join ' ') -ne 'vm get-instance-view') {throw 'Running-original verification may only read VM state.'}
+        $powerFixture.reads++
+        [pscustomobject]@{instanceView=[pscustomobject]@{statuses=@([pscustomobject]@{code=$powerFixture.state})}}
+    }
+    Assert-Throws {Restore-Phase6VmPower ([pscustomobject]@{originalVmState='PowerState/running'})} 'restoration did not verify'
+    $powerFixture.state='PowerState/running'
+    Restore-Phase6VmPower ([pscustomobject]@{originalVmState='PowerState/running'})
+    if($powerFixture.reads -ne 2) {throw 'Original-running power state must be verified, not assumed.'}
+} finally {
+    Remove-Item Function:\Invoke-AzJson
+    if($null -eq $previousSubscription) {
+        if(Test-Path Env:\AZURE_SUBSCRIPTION_ID) {Remove-Item Env:\AZURE_SUBSCRIPTION_ID}
+    } else {$env:AZURE_SUBSCRIPTION_ID=$previousSubscription}
+}
 $guest=Join-Path $PSScriptRoot '..\scripts\Test-Phase6PrivateAccess.ps1'
 $errors=$null
 $ast=[System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $guest),[ref]$null,[ref]$errors)

@@ -1,6 +1,43 @@
 # Advantage MCP demo deployment plan
 
-Status: Phase 9 handoff created and validated without lifecycle mutations; Phase 8 Local fallback user-confirmed, Phase 6 and expiry deferred
+Status: Deployed and verified - Phase 6 complete; original deallocated VM state restored; expiry remains deferred
+
+## Phase 6 completion refresh (December 7)
+
+- The user explicitly requested **complete phase 6**, superseding the earlier public-access deferral. Genuine expiry remains deferred and native OAuth remains a separate limitation.
+- Reuse the standalone preserved-workspace Bicep and guarded Phase6 workflow. Revalidate exact subscription/tenant, workspace/tags/writable parameters, endpoint/DNS/NSG state, current compute and expected user-A public baseline.
+- Require exactly one modification, `publicNetworkAccess: Enabled -> Disabled`, with no new/deleted resources and no APIM/Entra/network changes. Stop only the tagged demo warehouse if necessary before applying; do not stop unrelated workloads.
+- After the reviewed-preview go: deploy through azure-deploy, prove authenticated public network-denial, actual gateway functions and completed Genie SQL, nonce/principal/time-bound private HTTP200 and actual workspace browser UI through Bastion. Record/restore the VM's current original power state.
+- No bearer/caches forwarded through ARM or CLI arguments; user A signs in locally inside Bastion. Update the matrix/runbook/architecture only to the status actually proved.
+- Fresh post-preview **go** received December 7 at **14:49 Pacific**. Isolated subscription/group read-back matches the existing approved East US demo. Guarded Apply regenerated and accepted the same sole-property preview before starting the deployment; no root-stack replay.
+
+- [x] Fresh Plan, provider validation and exact preview
+- [x] Focused/dependent tests and azure-validate workflow
+- [x] Reviewed scope go and isolated workspace Apply
+- [x] Actual authenticated public network403 and gateway functions/completed Genie SQL
+- [x] Actual public/private/gateway/browser proof and original VM power restoration
+
+- [x] All refreshed validation checks pass (AZCLI recipe)
+  - [x] Current Plan: exact 0 Create / 1 Modify / 0 Delete / 40 Ignore, only publicNetworkAccess
+  - [x] Expected user-A public HTTP200 baseline; endpoints/DNS/NSG control plane verified
+  - [x] Focused Phase6 plus dependent Phase2/5 guards and PowerShell parser checks
+  - [x] Required shared CLI/auth/build/provider/what-if helper
+  - [x] Policy scope: existing one-property update; no new roles, identity, network or service resources
+  - [x] Docker / Azure-hosted Node.js runtime / new capacity: not applicable
+  - [x] Static role/scope review and validation proof recorded through the authorized workflow status update
+
+Preserved workspace digest remains `b7f71213ac6597f33ddf16a9f477b8f6f8c09ee47f987eae4b980e50f77a7350` after deployment. The VM's original **deallocated** state was recorded immediately before the approved start and is now **restored and independently verified**. Phase6 guest/wrapper environment cleanup uses explicit variable removal for saved-null values, matching the proven Phase7 login fix. Phase8 APIM source is not modified.
+
+### Phase 6 live outcome (December 7)
+
+- `advmcp-phase6` **Succeeded** at `2026-12-07T22:56:06.559199Z`, correlation `1f3c3519-b790-4de5-9913-74f87f342217`. Live PNA is **Disabled**, requiredNsgRules unchanged, writable digest equal. The exact tagged demo warehouse was verified STOPPED before the update; its helper could stop only that warehouse if needed. No unrelated compute action.
+- The provider GET added `privateLinkAssets: []`, which stopped the strict post-write verifier. A failing-before/passing-after regression now permits only this empty array; populated assets and other unknown properties still stop. Recovery checked the exact succeeded deployment/live digest, then advanced only the local checkpoint; no second workspace PUT.
+- Public SCIM Me/clusters/list initially returned200 during propagation (no success claimed). Actual expected-user public SCIM network403 passed at `23:02:15Z`. Explicit no-proxy retest of both APIs at `23:06:26Z` returned network403 via public `52.234.168.243`. Safe evidence: `phase6-public-result.json`.
+- After effective public denial, actual user-A SDK functions and **completed Genie SQL** passed `23:05:35Z--23:06:10Z`: West/12,500/revenue3,305,949.12, zero other-region function rows and top brands3. Safe evidence: `phase6-runtime-result.json`. Protected APIM digest/source still match Phase8; live UAMI service-scope roles remain empty as expected for MI/FIC federation with no new Azure RBAC.
+- Guest-local expected-user-A receipt now verified: SCIM Me HTTP200 via10.41.2.5 at `2026-12-08T00:09:29.1123256Z`, with exact nonce/principal/request and time after lockdown. No bearer/cache transported. The user explicitly confirmed **workspace ui passed** at `2026-12-08T00:09:51.690Z` (December7 16:09:51 Pacific); browser evidence is user-confirmed.
+- Receipt verification initially exposed DateTimeOffset.Parse converting already-deserialized UTC/Local DateTime values through strings, losing kind/subsecond precision and falsely reporting stale proof. Narrow casts preserve actual instants and fractions in collection/comparison. A focused regression failed before/passed after, including rejection100ns before the cutoff; the unchanged actual receipt then passed. Fresh public403, private200, Graph and gateway checks passed.
+- ConfirmBrowser completed at `2026-12-08T00:20:15.868035Z`, restored/read back **PowerState/deallocated** and wrote **phase6-complete**. Independent final workspace/VM/state read-back agrees. Existing terminal Genie SQL proof is retained separately from the fresh Phase5 gate's pending-only Genie response; no pending-only result is promoted to completed SQL.
+- Current matrix reconciles103 rows:89PASS,1FAIL,3DEFERRED,4UNTESTED,1UNSUPPORTED,5N/A. Expiry/native OAuth/full rehearsal remain outside this change.
 
 ## Phase 9 create-only handoff
 
@@ -495,6 +532,16 @@ The official AVM pattern index had no matching single-workspace Databricks/Basti
 - Live no-VPN access roles verified: VM identity `f9af654b-781b-4d79-819d-c09b9aea5ba9` has Secrets User only on `jumpbox-admin-password`; the approved operator has Administrator Login at `vm-advmcp-jump`. Neither role grants tenant-wide privileges.
 
 ## 7. Validation Proof
+
+### Phase 6 refreshed completion preflight (December 7)
+
+- Requested after the Local fallback and Phase9 handoff. Current exact demo subscription/tenant/operator verified; workspace/endpoints/NSG/DNS control-plane checks pass. No non-demo compute is active. Actual expected user-A public SCIM Me baseline returns **HTTP200**, with the correct principal and no bearer export.
+- Refreshed `Invoke-Phase6.ps1 -Mode Plan` passes native build/provider validation and strict structured what-if: **0 Create / 1 Modify / 0 Delete / 40 Ignore**, sole delta `properties.publicNetworkAccess: Enabled -> Disabled`; NSG mode remains NoAzureDatabricksRules. Snapshot digest remains `b7f71213ac6597f33ddf16a9f477b8f6f8c09ee47f987eae4b980e50f77a7350`.
+- Required shared AZCLI helper reports **OVERALL PASS** for CLI/auth/build/validate/what-if. Its pretty counters include property lines; the strict structured resource preview is authoritative. Its generated `infra\phase6.json` was removed safely.
+- Focused Phase6 plus dependent Phase2/5 guard suites pass. All changed Phase6 PowerShell parses; standalone compiled template writes only the one workspace, no role/identity/network/APIM objects. No Docker/Azure Node.js runtime/new resource capacity applies.
+- The proven saved-null environment restoration fix was applied to the Phase6 compute wrapper, main wrapper and staged private-login script; unset variables are removed rather than restored empty. A running-original VM must now also pass actual power-state read-back before completion; no unchecked running fast path remains.
+- Current preflight VM state is **PowerState/deallocated**; no VM start, compute stop, workspace mutation, guest token/profile transfer or browser action occurred during validation. No Phase6 state exists.
+- The fresh approval form described the exact lockdown, demo-only compute stop, temporary existing jumpbox and required user-A private/browser proof. The user was unavailable to answer; no post-preview go is fabricated. Await that fresh go before Apply; expiry remains deferred and Phase8/native OAuth settings are unchanged. Static scope/test review completed at `2026-12-07T22:41:17.2119324Z`.
 
 ### Phase 8 client/discovery preparation (2026-12-07)
 

@@ -1,12 +1,12 @@
 # Advantage MCP demo
 
-This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content/direct Gate A and Phase 4 Entra configuration passed. Phase 5 APIM and real user-A OBO/MCP are deployed and verified, including West-only Genie results and sanitized per-user telemetry. Databricks public access remains Enabled until the separately approved Phase 6. See the [build log](docs/BUILD_LOG.md).
+This demo puts a private Azure Databricks workspace behind a single Azure API Management route. It is designed to show private access, each caller's own Unity Catalog permissions, and new Databricks tools working without new gateway operations. Phases 1 and 2 are accepted by the user. Phase 3 content/direct Gate A and Phase 4 Entra configuration passed. Phase 5 APIM and real user-A OBO/MCP are deployed and verified, including West-only Genie results and sanitized per-user telemetry. Phase 6 is complete: Databricks public access Disabled, authenticated public network403, same-user private HTTP200, user-confirmed workspace UI, gateway functions/completed Genie SQL and original deallocated VM power restored. See the [build log](docs/BUILD_LOG.md).
 
-See the [requirements and validation matrix](docs/VALIDATION.md) for all recorded passes, the native OAuth failure, deferred lockdown/expiry checks, untested capabilities and user-confirmed versus independently captured proof. It is an evidence snapshot, not a declaration that the original private-only/all-tests definition of done is complete.
+See the [requirements and validation matrix](docs/VALIDATION.md) for all recorded passes, the native OAuth failure, deferred expiry, untested capabilities and user-confirmed versus independently captured proof. It is an evidence snapshot, not a declaration that the original all-tests definition of done is complete.
 
 ## Phase 9: demo handoff and lifecycle scripts
 
-Start with the [15-minute demo runbook](docs/DEMO.md) and [deployed Mermaid architecture](docs/ARCHITECTURE.md). They distinguish verified SDK proof and user-confirmed Local client results from the deferred private-only/expiry gates, and include the support-ownership boundary.
+Start with the [15-minute demo runbook](docs/DEMO.md) and [deployed Mermaid architecture](docs/ARCHITECTURE.md). They distinguish verified API/SDK proof from user-confirmed browser/Local client results and deferred expiry, and include the support-ownership boundary.
 
 [Stop-costs](scripts/stop-costs.ps1) and [teardown](scripts/teardown.ps1) are **created, not executed**. Both default to read-only `Plan`, pin the existing demo context/IDs/tags and require an isolated operator profile. Apply needs explicit `-Mode Apply -Approve` and ShouldProcess confirmation; teardown additionally requires an exact typed deletion phrase and checkpoints partial state. It deletes only the demo group and two app registrations, never directly purges or edits the managed group/shared principals. Cost-stop affects only the demo warehouse and jumpbox, not APIM/Bastion/network/storage charges. Future private-only operation supports separate `Warehouse`/`Jumpbox` targets.
 
@@ -22,7 +22,7 @@ Start with the [15-minute demo runbook](docs/DEMO.md) and [deployed Mermaid arch
 
 [VS Code configuration](.vscode/mcp.json), [prompted-token example](.vscode/mcp.bearer.example.json) and [client/Inspector instructions](docs/CLIENTS.md) are available. The approved isolated [Phase 8 template](infra/phase8.bicep) deployed five metadata-only resources and one guarded MCP-policy change. Public RFC9728 metadata, exact endpoint-specific 401 challenges, preserved OBO/cache/backend/streaming and actual user-A SDK functions/completed Genie SQL all pass. A targeted metadata-policy repair preserves unmatched-operation 404 responses instead of incorrectly mapping them to 502; genuine policy errors remain 502.
 
-**Actual native sign-in is blocked:** VS Code reports `invalid_target / AADSTS9010010` because its MCP endpoint resource URL conflicts with the existing Entra app scope, matching [open issue #321249](https://github.com/microsoft/vscode/issues/321249). This is not a password or Databricks permission error. Current Copilot can forward URL-only definitions, but prompted `${input:...}` secrets are editor/Local-only and cannot be forwarded to its SDK harness. No fallback or Entra redesign was silently enabled. Inspector OAuth is unverified and may encounter the same resource/scope conflict; its root-localhost CLI callback addresses only the separate redirect-path requirement. See the [compatibility and safe credential instructions](docs/CLIENTS.md). Public access remains Enabled and expiry stays deferred.
+**Actual native sign-in is blocked:** VS Code reports `invalid_target / AADSTS9010010` because its MCP endpoint resource URL conflicts with the existing Entra app scope, matching [open issue #321249](https://github.com/microsoft/vscode/issues/321249). This is not a password or Databricks permission error. Current Copilot can forward URL-only definitions, but prompted `${input:...}` secrets are editor/Local-only and cannot be forwarded to its SDK harness. No fallback or Entra redesign was silently enabled. Inspector OAuth is unverified and may encounter the same resource/scope conflict; its root-localhost CLI callback addresses only the separate redirect-path requirement. See the [compatibility and safe credential instructions](docs/CLIENTS.md). The later Phase 6 lockdown does not resolve this client issue; expiry stays deferred.
 
 The user subsequently selected the explicit fastest fallback. [The active workspace configuration](.vscode/mcp.json) now uses a masked gateway-token input; [the original native OAuth configuration](.vscode/mcp.oauth.example.json) is preserved as an inactive example. A separate **Local** chat editor was opened. The device-code helper rejected a wrong-account attempt, then validated user A and copied its gateway token to the Windows clipboard without console/file/argument export. Actual editor connections showed **functions Running/3 tools** and **Retail Genie Running/2 tools**; functions required restarting its earlier failed attempt. Local-chat acceptance is recorded below, distinct from startup/discovery and the existing SDK regression. See the [Local-session steps](docs/CLIENTS.md). No APIM, Entra or network change was needed.
 
@@ -32,7 +32,7 @@ If chat reports that these servers are not exposed, verify **Local** under the i
 
 ## Phase 7 first: all non-expiry checks passed; expiry deferred
 
-**Public access stays Enabled. Phase 6 is explicitly deferred**, not complete. These tests can prove functionality/identity preservation in hybrid mode; only later lockdown/public-denial tests prove private-only isolation.
+**Historical Phase 7 execution used Enabled public access.** Phase 6 has since disabled it and verified actual public denial plus gateway regression. The tests below preserve the original workflow/evidence; laptop direct/config-once checks now require an authorized private host, not a public-access fallback.
 
 [The real A/B matrix](tests/test_gateway.py) uses the existing demo public client's **device-code flow**, first A then B. It tests original functions/Genie/SQL through APIM, exact visible regions/counts/revenue, zero other-region function rows, top brands and A-finance/B-denial. SQL uses only the discovered `execute_sql_read_only` tool, and Genie/SQL are polled to terminal success. A SQL failure inside MCP `isError=false` is still a failure.
 
@@ -119,13 +119,17 @@ foreach($name in @('AZURE_CONFIG_DIR','AZURE_CORE_ENABLE_BROKER_ON_WINDOWS','AZU
 
 This leaves valid settings and normal isolated authentication caches intact. Do not delete operation state, regenerate the host plan nonce or blindly replay Apply. If Plan succeeds and no partial creation state exists, resume the approved Apply/support steps above.
 
-## Phase 6: workspace lockdown (validated but explicitly deferred)
+## Phase 6: complete; private-only access verified
 
-The [isolated workspace template](infra/phase6.bicep) and [guarded wrapper](scripts/Invoke-Phase6.ps1) passed live provider validation and what-if: **0 Create, 1 Modify, 0 Delete, 40 Ignore**. The sole property delta is `publicNetworkAccess: Enabled -> Disabled`; `requiredNsgRules` remains `NoAzureDatabricksRules`. **No lockdown has been applied.**
+**December 7 execution:** after the fresh **go** at14:49 Pacific, deployment `advmcp-phase6` succeeded at22:56:06Z. Public access is **Disabled**, the writable-state digest is unchanged, and authenticated public requests now return explicit network403. A no-proxy retest verifies both SCIM Me and clusters/list via public DNS. After that denial, real gateway functions and completed Genie SQL still return West/12,500/revenue3,305,949.12. Expiry remains deferred.
+
+The [isolated workspace template](infra/phase6.bicep) and [guarded wrapper](scripts/Invoke-Phase6.ps1) passed live provider validation and what-if: **0 Create, 1 Modify, 0 Delete, 40 Ignore**. The sole property delta was `publicNetworkAccess: Enabled -> Disabled`; `requiredNsgRules` remains `NoAzureDatabricksRules`. **Do not rerun Plan/Apply against this existing run.** Initial verification rejected Azure's newly returned empty `privateLinkAssets` array; a narrow tested correction and exact deployment/digest read-back recovered the checkpoint without another workspace write. Initial public200 during propagation was not counted as success.
+
+**Acceptance completed:** the guest-local user-A private receipt proves SCIM Me HTTP200 through10.41.2.5 at00:09:29Z December8, with matching nonce/principal/request/post-lockdown time. The user confirmed **workspace ui passed** at16:09:51 Pacific December7. A verifier-only UTC/local DateTime correction preserves instants and fractional seconds; fresh private/public/gateway verification then passed. ConfirmBrowser recorded the browser as user-confirmed and restored/verified the jumpbox to **deallocated** at00:20:15Z December8. State is **phase6-complete**; no new workspace update or expiry test.
 
 Databricks' documented PATCH supports tags only, so the template uses a preserved PUT snapshot. Existing writable parameters, top-level tags and provider authorizations are retained and fingerprinted; server-generated/read-only metadata is excluded. No Phase 2 stack replay, managed-group edits, endpoint/DNS/NSG/APIM/identity/role/consent change. Any additional preview delta is rejected.
 
-The same-principal public baseline has already returned **HTTP 200** as user A on `GET /api/2.0/preview/scim/v2/Me`. After approval, Apply:
+The same-principal public baseline returned **HTTP 200** as user A on `GET /api/2.0/preview/scim/v2/Me`. The approved Apply workflow:
 
 1. Revalidates, stops **only the saved tagged demo warehouse** if running, and requires no other compute/pools active. It never silently stops another workload.
 2. Applies the one-property lockdown and verifies the preserved settings. No automatic public rollback on a failed check.
@@ -134,20 +138,22 @@ The same-principal public baseline has already returned **HTTP 200** as user A o
 
 **No bearer is forwarded through ARM.** Windows materializes even protected Run Command inputs as arguments, so private proof instead signs in as A locally inside Bastion. Only ordinary isolated Azure CLI caches/local process memory hold tokens. The script never accepts a bearer argument or writes one to its proof file. Private proof must match the laptop's expected tenant/principal digest, exact request, private IP `10.41.2.5`, current nonce and post-lockdown time.
 
+Initial deployment commands below are historical reference, not recovery commands:
+
 ```powershell
 .\scripts\Invoke-Phase6.ps1 -Mode Plan -AzureConfigDirectory .\.azure\operator-azure
 # Only after reviewing the exact preview and receiving a fresh Phase 6 go:
 .\scripts\Invoke-Phase6.ps1 -Mode Apply -Approve -AzureConfigDirectory .\.azure\operator-azure
 ```
 
-After Apply, connect through Bastion and run this **inside the jumpbox**:
+The following guest command was used for acceptance. A future fresh private test requires explicitly starting/connecting to the currently deallocated jumpbox; do not replay Apply:
 
 ```powershell
 & 'C:\Program Files\PowerShell\7\pwsh.exe' -NoProfile `
     -File C:\ProgramData\AdvantageMcp\Test-Phase6PrivateAccess.ps1 -Login
 ```
 
-Sign in as **demo user A**, not the operator, then open the workspace UI in jumpbox Edge and complete SSO. No VPN is needed. Report both results; do not send tokens or private proof files. The host then collects the sanitized proof and records the browser gate only after the actual user confirmation:
+Sign in as **demo user A**, not the operator, then open the workspace UI in jumpbox Edge and complete SSO. No VPN is needed. Do not send tokens or private proof files. In the initial acceptance workflow, the host collected the sanitized proof and recorded the browser gate only after the actual user confirmation:
 
 ```powershell
 .\scripts\Invoke-Phase6.ps1 -Mode Verify -AzureConfigDirectory .\.azure\operator-azure

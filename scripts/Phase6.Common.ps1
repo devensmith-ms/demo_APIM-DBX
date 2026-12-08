@@ -14,6 +14,8 @@ function Get-Phase6WorkspaceParameters {
     if($Workspace.properties.provisioningState -ne 'Succeeded' -or $Workspace.tags.demo -ne 'advantage-mcp' -or $Workspace.tags.owner -ne $env:OWNER_TAG) { throw 'Only the exact ready, tagged demo workspace may be locked down.' }
     $supported=@('authorizations','createdBy','createdDateTime','isUcEnabled','managedResourceGroupId','parameters','privateEndpointConnections','provisioningState','publicNetworkAccess','requiredNsgRules','updatedBy','workspaceId','workspaceUrl')
     foreach($property in $Workspace.properties.PSObject.Properties) {
+        # The provider adds an empty array after lockdown; populated assets still require review.
+        if($property.Name -eq 'privateLinkAssets' -and $property.Value -is [array] -and $property.Value.Count -eq 0) {continue}
         if($property.Name -notin $supported -and $null -ne $property.Value) { throw "Unmodeled workspace property must be preserved/reviewed before PUT: $($property.Name)" }
     }
     $supportedParameters=@('customPrivateSubnetName','customPublicSubnetName','customVirtualNetworkId','enableFedRampCertification','enableNoPublicIp','prepareEncryption','requireInfrastructureEncryption','resourceTags','storageAccountName','storageAccountSkuName')
@@ -51,14 +53,22 @@ function Invoke-Phase6ComputeApi {
         $env:DATABRICKS_HOST='https://adb-7405604969099787.7.azuredatabricks.net'
         $env:DATABRICKS_AUTH_TYPE='azure-cli'
         $env:DATABRICKS_CONFIG_FILE=Join-Path (Split-Path $PSScriptRoot) '.azure\advmcp\phase3.databrickscfg'
-        foreach($key in $keys[3..7]) {[Environment]::SetEnvironmentVariable($key,$null)}
+        foreach($key in $keys[3..7]) {
+            if(Test-Path -LiteralPath "Env:\$key") {Remove-Item -LiteralPath "Env:\$key"}
+        }
         $cli=Join-Path (Split-Path $PSScriptRoot) '.azure\tools\databricks.exe'
         $output=& $cli api $Method "/api/2.0/$Path" --output json 2>$null
         if($LASTEXITCODE) {throw "Compute API $Method $Path failed; no token/debug output logged."}
         if($Method -eq 'post') {return}
         if(!$output) {throw 'Compute inventory returned no JSON.'}
         return ($output -join "`n" | ConvertFrom-Json)
-    } finally {foreach($key in $keys) {[Environment]::SetEnvironmentVariable($key,$saved[$key])}}
+    } finally {
+        foreach($key in $keys) {
+            if($null -eq $saved[$key]) {
+                if(Test-Path -LiteralPath "Env:\$key") {Remove-Item -LiteralPath "Env:\$key"}
+            } else {[Environment]::SetEnvironmentVariable($key,$saved[$key])}
+        }
+    }
 }
 
 function Assert-Phase6ComputeStopped {
@@ -206,7 +216,7 @@ try {
         $proof.status -ne 200 -or !$proof.principalVerified -or $proof.privateAddress -ne '10.41.2.5' -or
         $proof.method -ne 'GET' -or $proof.path -ne '/api/2.0/preview/scim/v2/Me') {throw 'Invalid proof.'}
     $safe=@{runId=$proof.runId;oidDigest=$proof.oidDigest;status=200;principalVerified=$true;privateAddress='10.41.2.5';
-        method='GET';path='/api/2.0/preview/scim/v2/Me';verifiedAtUtc=([DateTimeOffset]::Parse($proof.verifiedAtUtc).ToUniversalTime().ToString('o'))}
+        method='GET';path='/api/2.0/preview/scim/v2/Me';verifiedAtUtc=([DateTimeOffset]$proof.verifiedAtUtc).ToUniversalTime().ToString('o')}
     Write-Output ('PHASE6_PROOF '+($safe | ConvertTo-Json -Compress))
 } catch {throw 'Private proof missing/invalid. Run the user-A guest verification; no file content returned.'}
 '@
@@ -222,7 +232,7 @@ function Assert-Phase6GuestProof {
     if($Proof.runId -ne $State.runId -or $Proof.oidDigest -ne $State.expectedOidDigest -or $Proof.status -ne 200 -or
         !$Proof.principalVerified -or $Proof.privateAddress -ne '10.41.2.5' -or $Proof.method -ne 'GET' -or
         $Proof.path -ne '/api/2.0/preview/scim/v2/Me' -or
-        [DateTimeOffset]::Parse($Proof.verifiedAtUtc) -lt [DateTimeOffset]::Parse($State.lockdownCompletedAtUtc)) {
+        ([DateTimeOffset]$Proof.verifiedAtUtc) -lt ([DateTimeOffset]$State.lockdownCompletedAtUtc)) {
         throw 'Private proof is stale, a different principal/request or not the expected private workspace.'
     }
 }
@@ -230,11 +240,12 @@ function Assert-Phase6GuestProof {
 function Restore-Phase6VmPower {
     param([Parameter(Mandatory)]$State)
     if(!$State.PSObject.Properties['originalVmState'] -or $State.originalVmState -notin @('PowerState/running','PowerState/stopped','PowerState/deallocated')) {throw 'Original jumpbox state is missing/unsupported; do not assume a power operation.'}
-    if($State.originalVmState -eq 'PowerState/running') {return}
     $scope=@('--name','vm-advmcp-jump','--resource-group','rg-advmcp-demo','--subscription',$env:AZURE_SUBSCRIPTION_ID)
-    $operation=if($State.originalVmState -eq 'PowerState/deallocated'){'deallocate'}else{'stop'}
-    & az vm $operation @scope --only-show-errors --output none
-    if($LASTEXITCODE) {throw 'Could not restore the original jumpbox power state.'}
+    if($State.originalVmState -ne 'PowerState/running') {
+        $operation=if($State.originalVmState -eq 'PowerState/deallocated'){'deallocate'}else{'stop'}
+        & az vm $operation @scope --only-show-errors --output none
+        if($LASTEXITCODE) {throw 'Could not restore the original jumpbox power state.'}
+    }
     $vm=Invoke-AzJson -Arguments (@('vm','get-instance-view')+$scope)
     if(@($vm.instanceView.statuses | Where-Object code -eq $State.originalVmState).Count -ne 1) {throw 'Original jumpbox state restoration did not verify.'}
 }
