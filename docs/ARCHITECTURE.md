@@ -1,6 +1,6 @@
 # Deployed Advantage MCP architecture
 
-[Download the rendered architecture overview (PNG)](architecture-overview.png). The image is a **historical pre-lockdown** logical overview: its Enabled/deferred label is no longer current. The updated Mermaid diagram and technical details below are the precise current reference.
+[Download the updated architecture overview (PNG, version 2)](architecture-overview-v2.png) or its [editable Excalidraw source](architecture-overview-v2.excalidraw). Version 2 reflects completed private-only lockdown, per-user validation and the remaining client OAuth/production caveats. The [original PNG](architecture-overview.png) is preserved as an earlier logical overview; use version 2 for the current customer handoff. The Mermaid diagram and technical details below remain the precise reference.
 
 **As built, December 7, 2026 Pacific:** workspace public access is **Disabled**. Authenticated laptop requests receive network403 while APIM functions/completed Genie SQL pass over the private backend. Phase 6 is complete: guest-local user-A HTTP200 receipt verified, actual workspace UI user-confirmed and jumpbox restored to deallocated. Genuine expiry remains deferred. VS Code's editor-managed **Local** prompted-token fallback is user-confirmed; native OAuth/SDK forwarding is not working.
 
